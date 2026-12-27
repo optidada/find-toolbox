@@ -110,6 +110,19 @@ namespace Optidada.SearchNavigation.Toolbox.IntegrationTests
         }
 
         [SkippableTheory]
+        [MemberData(nameof(Sites))]
+        public async Task Filler_words_do_not_count(string site)
+        {
+            foreach (var (query, same) in new[] { ("the northwind tv", "northwind tv"), ("a tv from northwind", "northwind tv"), ("camera for kids", "kids camera"),
+                                                  ("tailspin kids headphones with microphone", "tailspin kids headphones") })
+            {
+                var expected = (await Search(site, Q(same))).Hits.Select(h => h.Name).OrderBy(n => n).ToList();
+                Assert.NotEmpty(expected);
+                Assert.Equal(expected, (await Search(site, Q(query))).Hits.Select(h => h.Name).OrderBy(n => n));
+            }
+        }
+
+        [SkippableTheory]
         [InlineData("cms11", "tv", 8)]
         [InlineData("cms11", "television", 8)]
         [InlineData("cms11", "mobile phone", 7)]   // the flip phone is neither a mobile phone nor a smartphone by name

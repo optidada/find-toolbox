@@ -67,6 +67,7 @@ namespace Optidada.SearchNavigation.Toolbox.Synonyms
                 newQuery.Toolbox.IsSingleClause = expansion.ClauseCount == 1;
 
                 main.Replace(newQuery);
+                main.RemoveStopWords(_options);
                 Log.Debug("UsingSynonymsImproved: {0}", queryText);
             });
         }

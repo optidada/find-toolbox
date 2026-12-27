@@ -20,8 +20,8 @@ and MultiSearch.
 
 | | Find, any word | Find, all words | **With the toolbox** |
 |---|---|---|---|
-| Relevant products found | 86-87% | 62-66% | **97%** |
-| Results that are relevant | 29% | 53-56% | **97%** |
+| Relevant products found | 86-87% | 62-68% | **99%** |
+| Results that are relevant | 29% | 53-57% | **99%** |
 | Searches without results | 4 | 9-11 | **1** |
 
 For example, `fabrikam laptop` returns the two Fabrikam laptops instead of up to 19 products, and `fabrikam camra` still finds the
@@ -52,7 +52,7 @@ Synonyms come from the list editors already manage in the Find UI. For typed sea
 
 | Extension | What it does |
 |---|---|
-| `MinimumShouldMatch("2<-25%")` | How many of the words must match. This value: both words of a two-word search, and with more words up to 25% may be missing. Use `.WithAndAsDefaultOperator()` instead to require all. |
+| `MinimumShouldMatch("2<-25%")` | How many of the words must match. This value: both words of a two-word search, and with more words up to 25% may be missing. Filler words (the, with) do not count. Use `.WithAndAsDefaultOperator()` instead to require all. |
 | `UsingSynonymsImproved()` | Adds synonyms. A synonym counts as the word it replaces and ranks below the user's own word. |
 | `UsingRelevanceImproved(fields)` | Ranks hits higher when a field contains or starts with the search text. |
 | `FuzzyMatch(fields)` | Finds words with typos, and their synonyms. |

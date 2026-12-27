@@ -92,6 +92,42 @@ namespace Optidada.SearchNavigation.Toolbox.Queries
         }
 
         /// <summary>
+        /// With MinimumShouldMatch, filler words (the, with) are left out of the main query: they would count as words that must
+        /// match, so <c>the northwind tv</c> would find nothing. Can be called again after the query was replaced.
+        /// </summary>
+        public void RemoveStopWords(ToolboxOptions options)
+        {
+            if (!IgnoresStopWords(options) || QueryText.RespectsBooleanOperators(RawQuery, options))
+            {
+                return;
+            }
+
+            var clauses = State.Clauses ?? WordClauses(options);
+            var kept = StopWords.Without(clauses, _context.ContentLanguage?.FieldSuffix);
+            if (kept.Count == clauses.Length)
+            {
+                return;
+            }
+
+            var query = ToolboxQueryStringQuery.CopyOf(Query, string.Join(" ", kept.Select(c => c.SynonymGroup ?? string.Join(" ", c.Words.Select(SynonymExpander.EscapeTerm)))));
+            query.Toolbox.Clauses = State.Clauses == null ? null : kept.ToArray();
+            query.Toolbox.IsSingleClause = kept.Count == 1;
+            Replace(query);
+        }
+
+        /// <summary>The user's words one by one, without the filler words that are left out of the main query.</summary>
+        public QueryClause[] WordsThatCount(ToolboxOptions options)
+        {
+            var clauses = WordClauses(options);
+            return IgnoresStopWords(options) ? StopWords.Without(clauses, _context.ContentLanguage?.FieldSuffix).ToArray() : clauses;
+        }
+
+        private bool IgnoresStopWords(ToolboxOptions options) => options.IgnoreStopWords && !string.IsNullOrEmpty(MinimumShouldMatch);
+
+        private QueryClause[] WordClauses(ToolboxOptions options)
+            => QueryText.GetQueryPhrases(RawQuery, options.MaxQueryTerms).Select(word => new QueryClause(new[] { word })).ToArray();
+
+        /// <summary>
         /// Upper case AND / OR / NOT in the user's query. Respect: returns true - the caller leaves the query to Find.
         /// Ignore (default): removes them from the main query (once) and returns false.
         /// </summary>

@@ -25,6 +25,13 @@ namespace Optidada.SearchNavigation.Toolbox
         /// <summary>Max terms (and quoted phrases) taken from the user query.</summary>
         public int MaxQueryTerms { get; set; } = 50;
 
+        /// <summary>
+        /// MinimumShouldMatch() does not count filler words (the, with, for) in the search's language: they are left out of the
+        /// query unless it has nothing else, so <c>the northwind tv</c> finds what <c>northwind tv</c> finds. Not used for
+        /// searches without a language.
+        /// </summary>
+        public bool IgnoreStopWords { get; set; } = true;
+
         // ---- Synonyms
 
         /// <summary>

@@ -67,7 +67,7 @@ namespace Optidada.SearchNavigation.Toolbox
                 // With MinimumShouldMatch or AND every clause of the main query counts, also the ones without a variant
                 // (short words, more than MaxFuzzyWildcardTerms): leaving them out would return documents without them.
                 var allClausesCount = !string.IsNullOrEmpty(main.MinimumShouldMatch) || main.Query.DefaultOperator == BooleanOperator.And;
-                var clauses = Clauses(main, rawQuery, options);
+                var clauses = Clauses(main, options);
                 var text = VariantQuery(clauses, variant, allClausesCount, corrections, options);
                 if (text == null)
                 {
@@ -93,12 +93,12 @@ namespace Optidada.SearchNavigation.Toolbox
         }
 
         /// <summary>The clauses of the main query. A query that is one phrase with synonyms is taken word by word.</summary>
-        private static QueryClause[] Clauses(MainQuery main, string rawQuery, ToolboxOptions options)
+        private static QueryClause[] Clauses(MainQuery main, ToolboxOptions options)
         {
             var clauses = (main.Query as ToolboxQueryStringQuery)?.Toolbox.Clauses;
             return clauses != null && (clauses.Length > 1 || clauses.Any(c => c.CorrectedGroup != null))
                 ? clauses
-                : QueryText.GetQueryPhrases(rawQuery, options.MaxQueryTerms).Select(word => new QueryClause(new[] { word })).ToArray();
+                : main.WordsThatCount(options);
         }
 
         /// <summary>

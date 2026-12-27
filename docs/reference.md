@@ -18,6 +18,12 @@ How many of the query's terms a document must contain. A middle ground between O
 > **Percentages round down.** `"2<60%"` on a 3 term query requires only **1** term (60% of 3 = 1.8 → 1).
 > Use negative percentages (`"2<-40%"`) or several conditions (`"2<-1 5<75%"`) if that is not what you want.
 
+Filler words (the, with, for) in the search's language do not count: `the northwind tv` finds what `northwind tv` finds.
+They are left out of the query, except when it has nothing else, inside quotes, in a synonym, or as a single letter at the end
+(`vitamin a`). The phrase boosts of `UsingRelevanceImproved()` still use the whole text. There are lists for English, Swedish,
+Danish, Norwegian, Finnish, German, Dutch, French, Spanish, Italian and Portuguese; a search without a language, or with
+`WithAndAsDefaultOperator()`, keeps every word. Turn it off with `IgnoreStopWords`.
+
 `MinimumShouldMatch()` overrides `WithAndAsDefaultOperator()`. It requires a Find "v3" index; ask Optimizely support if unsure.
 
 ## UsingSynonymsImproved()
@@ -224,6 +230,7 @@ public class FindToolboxConfiguration : IConfigurableModule
 |---|---|---|
 | **Limits** | | Keep queries from expanding too much |
 | `MaxQueryTerms` | 50 | Terms taken from the user query |
+| `IgnoreStopWords` | on | `MinimumShouldMatch()` does not count filler words (the, with) in the search's language |
 | `MaxSynonymPhraseTerms` | 10 | Longest synonym phrase looked up (bounded by the longest phrase in your list) |
 | `StemSynonymLookup` | on | Also look synonyms up by word stem (Snowball, the search's language): `notebooks` => synonyms of `notebook` |
 | `MaxSynonymsPerPhrase` | 10 | Synonyms added for one matched phrase |

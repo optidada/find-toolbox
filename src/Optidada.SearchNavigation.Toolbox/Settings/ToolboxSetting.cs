@@ -24,6 +24,7 @@ namespace Optidada.SearchNavigation.Toolbox.Settings
         {
             new ToolboxSetting(nameof(ToolboxOptions.BooleanOperators), General, "AND, OR and NOT in capitals", "Ignore: treated as ordinary text, so pasted text in capitals works. Respect: used as search operators, and the toolbox leaves those searches alone."),
             new ToolboxSetting(nameof(ToolboxOptions.MaxQueryTerms), General, "Most words used from a search", "Words after this are ignored.", 1, 200),
+            new ToolboxSetting(nameof(ToolboxOptions.IgnoreStopWords), General, "Ignore filler words", "\"the northwind tv\" finds the same as \"northwind tv\". Used by MinimumShouldMatch() when the search has a language."),
             new ToolboxSetting(nameof(ToolboxOptions.MaxBoostedQueryLength), General, "Longest query with weights", "Find rejects queries over 150 characters that contain weights or typo matching. Synonyms are left out until the query fits. 0 = no limit.", 0, 10000),
 
             new ToolboxSetting(nameof(ToolboxOptions.SynonymBoost), Synonyms, "Synonym weight", "How much a synonym counts compared to the visitor's own word. 1 = the same.", 0, 10),

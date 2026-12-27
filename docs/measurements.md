@@ -11,11 +11,11 @@ or AND, and the Find Toolbox chain from the [README](../README.md#get-started).
 
 | | Find, OR | Find, AND | **Find Toolbox** |
 |---|---|---|---|
-| Recall (share of relevant products found) | 86-87% | 62-66% | **97%** |
-| Precision (share of returned products that are relevant) | 29% | 53-56% | **97%** |
-| Mean reciprocal rank (is the first hit relevant?) | 0.80-0.83 | 0.65-0.74 | **0.97** |
-| Queries with no hits | 4 | 9-11 | **1** |
-| Queries answered perfectly (all relevant, nothing else) | 4 / 37 | 12-15 / 37 | **33 / 37** |
+| Recall (share of relevant products found) | 86-87% | 62-68% | **99%** |
+| Precision (share of returned products that are relevant) | 29% | 53-57% | **99%** |
+| Mean reciprocal rank (is the first hit relevant?) | 0.79-0.83 | 0.65-0.74 | **1.00** |
+| Queries with no hits | 4 | 9-11 | **0** |
+| Queries answered perfectly (all relevant, nothing else) | 4 / 37 | 12-15 / 37 | **34 / 37** |
 
 Find's built-in synonyms are not stable: the same uncached AND search for `fabrikam laptop` returned 7 or 16 hits at random, on both
 sites. The ranges are the results on the two sites. The toolbox gave the same results on both.
@@ -41,7 +41,6 @@ Simple one word synonyms work in all three. The gains are `MinimumShouldMatch` w
 Remaining misses:
 
 - `headphnes` does not find products that are only called "Earbuds": the synonym is one-way (`earbuds => headphones`).
-- `tailspin kids headphones with microphone` finds nothing: two of the five words are missing, and `2<-25%` allows one.
 - `earbuds` also finds a gaming headset.
 - Words written apart (`note book`) do not find compounds (`notebook`) unless the language analyzer decompounds.
 

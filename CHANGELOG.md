@@ -19,7 +19,7 @@
 ## 3.0.0-beta.3
 
 **New package name: `Optidada.SearchNavigation.Toolbox`** (formerly `EPiServer.Labs.Find.Toolbox`). See the
-[upgrade guide](README.md#upgrading-from-1x--2x) for the renamed types.
+[upgrade guide](docs/upgrading.md) for the renamed types.
 
 - One package for CMS 11 (`net48`, Find 13.6.1) and CMS 12 (`net8.0`, Find 17.1+).
 - Fix: the Find service rejects query string queries over 150 characters that contain `^` or `~` (400, the whole

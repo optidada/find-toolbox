@@ -26,7 +26,7 @@
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
-    <PackageReleaseNotes>3.0 (formerly EPiServer.Labs.Find.Toolbox): one package for CMS 11 (Find 13.6.1) and CMS 12 (Find 17.1+). MinimumShouldMatch and AND work with synonyms, synonyms rank below the user's words, stemmed synonym lookup, configurable limits and boosts (ToolboxOptions), queries kept within the Find service's 150 character limit, improved CMS edit UI search providers. See CHANGELOG.md and the README upgrade guide.</PackageReleaseNotes>
+    <PackageReleaseNotes>3.0 (formerly EPiServer.Labs.Find.Toolbox): one package for CMS 11 (Find 13.6.1) and CMS 12 (Find 17.1+). MinimumShouldMatch and AND work with synonyms, synonyms rank below the user's words, stemmed synonym lookup, configurable limits and boosts (ToolboxOptions), queries kept within the Find service's 150 character limit, improved CMS edit UI search providers. See CHANGELOG.md and docs/upgrading.md in the repository.</PackageReleaseNotes>
   </PropertyGroup>
 
   <ItemGroup>

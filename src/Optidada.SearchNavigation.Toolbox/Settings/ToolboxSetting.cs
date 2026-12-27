@@ -47,6 +47,7 @@ namespace Optidada.SearchNavigation.Toolbox.Settings
             new ToolboxSetting(nameof(ToolboxOptions.MaxFuzzyWildcardTerms), Fuzzy, "Most words checked per search", "More words make searches slower.", 0, 20),
             new ToolboxSetting(nameof(ToolboxOptions.MinFuzzyWildcardTermLength), Fuzzy, "Shortest word checked", "In characters.", 1, 50),
             new ToolboxSetting(nameof(ToolboxOptions.MaxFuzzyWildcardTermLength), Fuzzy, "Longest word checked", "In characters.", 1, 100),
+            new ToolboxSetting(nameof(ToolboxOptions.FuzzyMatchSynonyms), Fuzzy, "Typos: also use synonyms", "\"televisoin\" also finds the synonyms of \"television\"."),
             new ToolboxSetting(nameof(ToolboxOptions.FuzzyUseLanguageField), Fuzzy, "Typos: also use the language's word forms", "Finds typos inside compound words, for example in Swedish."),
             new ToolboxSetting(nameof(ToolboxOptions.WildcardUseLanguageField), Fuzzy, "Partial words: also use the language's word forms", null),
 

@@ -26,7 +26,8 @@ namespace Optidada.SearchNavigation.Toolbox
             => search.TermVariantMatch("FuzzyMatch()", fieldSelectors, boost,
                 term => term.Quote() + "~",
                 options => options.FuzzyUseLanguageField,
-                (query, options) => query.FuzzyPrefixLength = options.FuzzyPrefixLength);
+                (query, options) => query.FuzzyPrefixLength = options.FuzzyPrefixLength,
+                corrections: true);
 
         /// <summary>Finds partial words, right side wildcard (default boost <see cref="ToolboxOptions.WildcardBoost"/>).</summary>
         public static IQueriedSearch<TSource, QueryStringQuery> WildcardMatch<TSource>(this IQueriedSearch<TSource> search, params Expression<Func<TSource, string>>[] fieldSelectors)
@@ -45,7 +46,7 @@ namespace Optidada.SearchNavigation.Toolbox
         /// </summary>
         private static IQueriedSearch<TSource, QueryStringQuery> TermVariantMatch<TSource>(this IQueriedSearch<TSource> search, string extension,
             Expression<Func<TSource, string>>[] fieldSelectors, double boost, Func<string, string> variant,
-            Func<ToolboxOptions, bool> useLanguageField, Action<ToolboxQueryStringQuery, ToolboxOptions>? configure)
+            Func<ToolboxOptions, bool> useLanguageField, Action<ToolboxQueryStringQuery, ToolboxOptions>? configure, bool corrections = false)
         {
             return new Search<TSource, QueryStringQuery>(search, context =>
             {
@@ -66,7 +67,8 @@ namespace Optidada.SearchNavigation.Toolbox
                 // With MinimumShouldMatch or AND every clause of the main query counts, also the ones without a variant
                 // (short words, more than MaxFuzzyWildcardTerms): leaving them out would return documents without them.
                 var allClausesCount = !string.IsNullOrEmpty(main.MinimumShouldMatch) || main.Query.DefaultOperator == BooleanOperator.And;
-                var text = VariantQuery(Clauses(main, rawQuery, options), variant, allClausesCount, options);
+                var clauses = Clauses(main, rawQuery, options);
+                var text = VariantQuery(clauses, variant, allClausesCount, corrections, options);
                 if (text == null)
                 {
                     return;
@@ -81,6 +83,8 @@ namespace Optidada.SearchNavigation.Toolbox
                     Analyzer = main.Query.Analyzer,
                     Boost = boost,
                 };
+                // One (televisoin~ OR television OR tv): minimum_should_match would count the alternatives
+                query.Toolbox.IsSingleClause = clauses.Length == 1 && text.StartsWith("(");
                 configure?.Invoke(query, options);
 
                 main.AddOptional(query);
@@ -92,7 +96,7 @@ namespace Optidada.SearchNavigation.Toolbox
         private static QueryClause[] Clauses(MainQuery main, string rawQuery, ToolboxOptions options)
         {
             var clauses = (main.Query as ToolboxQueryStringQuery)?.Toolbox.Clauses;
-            return clauses != null && clauses.Length > 1
+            return clauses != null && (clauses.Length > 1 || clauses.Any(c => c.CorrectedGroup != null))
                 ? clauses
                 : QueryText.GetQueryPhrases(rawQuery, options.MaxQueryTerms).Select(word => new QueryClause(new[] { word })).ToArray();
         }
@@ -101,10 +105,12 @@ namespace Optidada.SearchNavigation.Toolbox
         /// The clauses with a variant of the first <see cref="ToolboxOptions.MaxFuzzyWildcardTerms"/> suitable words, or null
         /// when there is no such word. <c>northwnd tv</c>: <c>northwnd~ (tv OR television^0.1)</c>.
         /// </summary>
-        private static string? VariantQuery(QueryClause[] clauses, Func<string, string> variant, bool allClauses, ToolboxOptions options)
+        private static string? VariantQuery(QueryClause[] clauses, Func<string, string> variant, bool allClauses, bool corrections, ToolboxOptions options)
         {
             var withVariant = clauses.Where(c => c.Words.Length == 1 && HasVariant(c.Words[0], options)).Take(Math.Max(0, options.MaxFuzzyWildcardTerms)).ToList();
             var withSynonyms = allClauses ? clauses.Where(c => c.SynonymGroup != null).ToList() : new List<QueryClause>();
+
+            var withCorrection = corrections ? withVariant.Where(c => c.CorrectedGroup != null).ToList() : new List<QueryClause>();
 
             string Text(QueryClause clause)
             {
@@ -113,6 +119,11 @@ namespace Optidada.SearchNavigation.Toolbox
                 if (withSynonyms.Contains(clause))
                 {
                     return hasVariant ? "(" + word + " OR " + clause.SynonymGroup + ")" : clause.SynonymGroup!;
+                }
+
+                if (withCorrection.Contains(clause))
+                {
+                    return "(" + word + " OR " + clause.CorrectedGroup + ")";
                 }
 
                 return word ?? (allClauses ? string.Join(" ", clause.Words.Select(SynonymExpander.EscapeTerm)) : string.Empty);
@@ -127,7 +138,11 @@ namespace Optidada.SearchNavigation.Toolbox
                     return query;
                 }
 
-                if (withSynonyms.Count > 0)
+                if (withCorrection.Count > 0)
+                {
+                    withCorrection.RemoveAt(withCorrection.Count - 1);
+                }
+                else if (withSynonyms.Count > 0)
                 {
                     withSynonyms.RemoveAt(withSynonyms.Count - 1);
                 }

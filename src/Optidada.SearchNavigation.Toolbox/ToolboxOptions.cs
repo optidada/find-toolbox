@@ -142,6 +142,12 @@ namespace Optidada.SearchNavigation.Toolbox
         /// </summary>
         public TimeSpan SearchProviderCacheDuration { get; set; } = TimeSpan.Zero;
 
+        /// <summary>
+        /// FuzzyMatch() also uses the synonyms of a word that is one typo away: <c>televisoin</c> finds "TV" when the synonym
+        /// list has television. Words of 5 characters or more. Needs UsingSynonymsImproved().
+        /// </summary>
+        public bool FuzzyMatchSynonyms { get; set; } = true;
+
         /// <summary>How many hits each CMS UI search provider returns. A caller that asks for fewer (other than the CMS default of 10) gets fewer.</summary>
         public int SearchProviderMaxResults { get; set; } = 20;
 

@@ -83,8 +83,11 @@ Use short fields (titles, names). Phrase prefix on long text fields is costly an
 - When the search has a language (`Search<T>(Language.Swedish)`, `UnifiedSearch(Language.English)`), both search the
   language field (`.sv`, `.en`) as well as the language neutral one, so they get the language analyzer's stemming and
   index-time decompounding (e.g. Swedish compounds), like `For()`/`InField()` do.
-- Both use the user's words (not synonyms), only words of 3-16 characters and at most the first 3 of them, inherit
-  `MinimumShouldMatch` and get a low boost (0.4 and 0.2) so exact matches rank first.
+- Only words of 3-16 characters and at most the first 3 of them are matched this way. With `MinimumShouldMatch()` or AND the other
+  words still count, with their synonyms: `northwnd tv` is sent as `northwnd~ (tv OR television^0.1)`.
+- `FuzzyMatch()` also uses the synonyms of a word that is one typo away in the synonym list: `televisoin` finds "TV" when
+  `tv <=> television` is a synonym (`FuzzyMatchSynonyms`; words of 5 characters or more, and only when one word is that close).
+- Both inherit `MinimumShouldMatch` and get a low boost (0.4 and 0.2), so exact matches rank first.
 - `WildcardMatch(boost, doubleSided: true, ...)` adds a leading wildcard (`*term*`). **Very expensive** (it scans
   every term of the field); only use it on small fields.
 
@@ -234,6 +237,7 @@ public class FindToolboxConfiguration : IConfigurableModule
 | `MaxBoostedQueryLength` | 150 | The Find service rejects (400) query strings over 150 characters that contain `^` or `~`: synonyms are dropped (last first, never the user's words) / fewer fuzzy words until the query fits. 0 = off |
 | `FuzzyPrefixLength` | 1 | Leading characters that must match exactly in fuzzy matching |
 | `BooleanOperators` | `Ignore` | Upper case AND / OR / NOT: `Ignore` = plain words with all toolbox features, `Respect` = Find operators, toolbox leaves the query alone |
+| `FuzzyMatchSynonyms` | on | `FuzzyMatch()` also uses the synonyms of a word that is one typo away. Needs `UsingSynonymsImproved()` |
 | `FuzzyUseLanguageField` / `WildcardUseLanguageField` | on / on | Also search the language field (stems, compound parts) when the search has a language |
 | **Boosts** | | Tuned against a live index, see the relevance tests |
 | `PhraseBoost` | 10 | Field contains the phrase/word |

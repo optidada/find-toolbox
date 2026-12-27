@@ -5,20 +5,22 @@ How the toolbox compares to plain Find in search quality and speed. All of it ca
 ## Search quality
 
 The product demo (`/product-demo`, 40 products, synonyms `laptop <=> notebook`, `tv <=> television`,
-`mobile phone <=> smartphone`, `earbuds => headphones`) was searched with 19 realistic queries, each with a judged set
+`mobile phone <=> smartphone`, `earbuds => headphones`) was searched with 37 realistic queries, each with a judged set
 of relevant products, using three engines on the same fields: plain Find with its built-in `UsingSynonyms()` and OR
 or AND, and the Find Toolbox chain from the [README](../README.md#get-started).
 
 | | Find, OR | Find, AND | **Find Toolbox** |
 |---|---|---|---|
-| Recall (share of relevant products found) | 83% | 72-75% | **95%** |
-| Precision (share of returned products that are relevant) | 41-42% | 64-67% | **95%** |
-| Mean reciprocal rank (is the first hit relevant?) | 0.77-0.80 | 0.75-0.79 | **1.00** |
-| Queries with no hits | 3 | 4 | **0** |
-| Queries answered perfectly (all relevant, nothing else) | 4-5 / 19 | 8-9 / 19 | **15 / 19** |
+| Recall (share of relevant products found) | 86-87% | 62-66% | **97%** |
+| Precision (share of returned products that are relevant) | 29% | 53-56% | **97%** |
+| Mean reciprocal rank (is the first hit relevant?) | 0.80-0.83 | 0.65-0.74 | **0.97** |
+| Queries with no hits | 4 | 9-11 | **1** |
+| Queries answered perfectly (all relevant, nothing else) | 4 / 37 | 12-15 / 37 | **33 / 37** |
 
 Find's built-in synonyms are not stable: the same uncached AND search for `fabrikam laptop` returned 7 or 16 hits at random, on both
 sites. The ranges are the results on the two sites. The toolbox gave the same results on both.
+
+The set is small and was used while improving the toolbox. Expect lower figures on real content.
 
 Where the difference comes from:
 
@@ -26,20 +28,22 @@ Where the difference comes from:
 |---|---|---|---|
 | `fabrikam laptop` | 19 hits (all Fabrikam + all laptops) | 7 or 16 hits | **the 2 Fabrikam laptops** |
 | `gaming laptop` | 9 hits | 4-9 hits | **1 hit** |
-| `northwind tv` | 18 hits | 5-16 hits | 10 hits, **first hit relevant** |
+| `northwind tv` | 18 hits, first relevant 4th | 5-16 hits | **the 2 Northwind TVs** |
 | `mobile phone` | 8 (incl. the flip phone) | 3 of 7 | **7 of 7** |
 | `fabrikam camra` (typo) | 13 hits, first relevant 4th | 0 | **the 2 Fabrikam cameras** |
+| `televisoin` (typo, also finds "TV") | 0 | 0 | **8 of 8** |
 | `headphnes` (typo) | 0 | 0 | **5 of 7** |
-| `televisoin` (typo) | 0 | 0 | **3 of 8** |
 | `cam` (partial word) | 0 | 0 | **8 of 8 cameras** |
 
 Simple one word synonyms work in all three. The gains are `MinimumShouldMatch` working together with synonyms
 (OR finds too much, AND too little), typos and partial words, and ranking the best match first.
 
-Remaining misses: a typo in a word that has synonyms only finds the documents with the corrected word itself
-(`televisoin` finds the "TV"s but not the "Television"s), fuzzy and wildcard do not combine with synonyms; and words
-written apart (`note book`) do not find compounds (`notebook`) unless the language analyzer decompounds.
-(Plurals of synonym words, like `notebooks`, are covered since synonyms are also looked up by stem.)
+Remaining misses:
+
+- `headphnes` does not find products that are only called "Earbuds": the synonym is one-way (`earbuds => headphones`).
+- `tailspin kids headphones with microphone` finds nothing: two of the five words are missing, and `2<-25%` allows one.
+- `earbuds` also finds a gaming headset.
+- Words written apart (`note book`) do not find compounds (`notebook`) unless the language analyzer decompounds.
 
 Reproduce: start the test sites and run `python tests/evaluation/evaluate_product_search.py`, or compare single
 queries with `/toolbox-test/products?q=...&engine=find|find-and|toolbox`.
@@ -121,6 +125,8 @@ Use the language of the content: English has no decompounding (`note` does not f
 analyzer on English text would not help either.
 
 ## Speed
+
+Measured before 3.0.0-beta.5, which added the words without typo matching to the `FuzzyMatch()` and `WildcardMatch()` queries.
 
 Measured with `tests/Optidada.SearchNavigation.Toolbox.Benchmark` against a Find test index with 5 000 documents
 (~120 000 distinct terms; title + ~150 word body, English language routing). Server time (`took`) in ms,

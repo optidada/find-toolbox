@@ -144,6 +144,41 @@ namespace Optidada.SearchNavigation.Toolbox.UnitTests
             Assert.Equal("litwre~ ((mobile AND phone) OR smartphone^0.1)", Variant(For("litwre mobile phone").MinimumShouldMatch("100%").UsingSynonymsImproved(tv).FuzzyMatch(x => x.Title), "~"));
         }
 
+        [Theory]
+        [InlineData("televisoin", "(televisoin~ OR (television OR tv^0.1))")]             // two letters swapped
+        [InlineData("TELEVISON", "(TELEVISON~ OR (television OR tv^0.1))")]               // one missing
+        [InlineData("northwind televisionn", "northwind~ (televisionn~ OR (television OR tv^0.1))")]
+        [InlineData("telvisoin", "telvisoin~")]                                          // two typos: no guess
+        [InlineData("tvv", "tvv~")]                                                      // too short
+        [InlineData("phones", "phones~")]                                                // phoney or phonez?
+        public void Typo_of_a_word_with_synonyms_uses_its_synonyms(string query, string expected)
+        {
+            var service = new SynonymService(new FakeSynonymProvider(("tv", "television", true), ("phoney", "fake", false), ("phonez", "brand", false)), new ToolboxOptions());
+            var search = For(query).MinimumShouldMatch("2<-25%").UsingSynonymsImproved(service).FuzzyMatch(x => x.Title).WildcardMatch(x => x.Title);
+
+            Assert.Equal(expected, Variant(search, "~"));
+            Assert.DoesNotContain("television OR", Variant(search, "*")); // only for typos
+            Assert.Equal(query, (string)QueryStrings(QueryJson(search)).First()["query"]); // the main query is not corrected
+            // A single group: nothing to count
+            var fuzzy = QueryStrings(QueryJson(search)).Single(q => ((string)q["query"]).Contains("~"));
+            Assert.Equal(expected.StartsWith("("), fuzzy["minimum_should_match"] == null);
+        }
+
+        [Theory]
+        [InlineData("abcde", "abcde", false)]
+        [InlineData("abcde", "abcd", true)]
+        [InlineData("abcde", "xabcde", true)]
+        [InlineData("abcde", "abxde", true)]
+        [InlineData("abcde", "abdce", true)]
+        [InlineData("abcde", "abced", true)]
+        [InlineData("abcde", "badce", false)]
+        [InlineData("abcde", "abc", false)]
+        public void One_edit(string a, string b, bool expected)
+        {
+            Assert.Equal(expected, SynonymExpander.IsOneEditAway(a, b));
+            Assert.Equal(expected, SynonymExpander.IsOneEditAway(b, a));
+        }
+
         [Fact]
         public void Typo_query_without_required_words_only_has_the_typo_words()
         {

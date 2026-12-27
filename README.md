@@ -16,13 +16,13 @@ and MultiSearch.
 
 ## Does it help?
 
-19 realistic product searches on a demo shop, with the same fields and synonyms:
+37 realistic product searches on a demo shop, with the same fields and synonyms:
 
 | | Find, any word | Find, all words | **With the toolbox** |
 |---|---|---|---|
-| Relevant products found | 83% | 72-75% | **95%** |
-| Results that are relevant | 41-42% | 64-67% | **95%** |
-| Searches without results | 3 | 4 | **0** |
+| Relevant products found | 86-87% | 62-66% | **97%** |
+| Results that are relevant | 29% | 53-56% | **97%** |
+| Searches without results | 4 | 9-11 | **1** |
 
 For example, `fabrikam laptop` returns the two Fabrikam laptops instead of up to 19 products, and `fabrikam camra` still finds the
 cameras. The whole chain below adds roughly 5-12 ms of server time per search. [All measurements](https://github.com/optidada/find-toolbox/blob/main/docs/measurements.md)
@@ -55,7 +55,7 @@ Synonyms come from the list editors already manage in the Find UI. For typed sea
 | `MinimumShouldMatch("2<-25%")` | How many of the words must match. This value: both words of a two-word search, and with more words up to 25% may be missing. Use `.WithAndAsDefaultOperator()` instead to require all. |
 | `UsingSynonymsImproved()` | Adds synonyms. A synonym counts as the word it replaces and ranks below the user's own word. |
 | `UsingRelevanceImproved(fields)` | Ranks hits higher when a field contains or starts with the search text. |
-| `FuzzyMatch(fields)` | Finds words with typos. |
+| `FuzzyMatch(fields)` | Finds words with typos, and their synonyms. |
 | `WildcardMatch(fields)` | Finds words that start with what the user typed. |
 | `InFieldImproved(field)` | Like Find's `InField()`, but can be used after the extensions above. |
 | `SetTimeout(milliseconds)` | Gives up on slow searches. Included for CMS 11; Find 17 has its own. |

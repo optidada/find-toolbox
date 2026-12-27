@@ -82,7 +82,7 @@ namespace Optidada.SearchNavigation.Toolbox.IntegrationTests
             new Scenario("quoted phrase gets its synonyms", "\"new york\" pizza", "mode=msm&msm=100%", "D6", "D7"),
 
             // --- Fuzzy and wildcard on their own must respect MinimumShouldMatch
-            new Scenario("fuzzy: typo in a two word query, 100%", "episervr find", "mode=msm&msm=100%&fuzzy=true", "D1"),
+            new Scenario("fuzzy: typo in a two word query, 100%", "episervr find", "mode=msm&msm=100%&fuzzy=true", "D1", "D2"),
             new Scenario("wildcard: partial words, 100%", "episerv fin", "mode=msm&msm=100%&wildcard=true", "D1"),
             new Scenario("wildcard: upper case partial words", "EPISERV FIN", "mode=msm&msm=100%&wildcard=true", "D1"),
 

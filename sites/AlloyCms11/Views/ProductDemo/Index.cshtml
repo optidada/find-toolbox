@@ -38,7 +38,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8" />
-    <title>Find Toolbox - product search demo</title>
+    <title>Search &amp; Navigation Toolbox - product search demo</title>
     <style>
         body { font-family: Segoe UI, Arial, sans-serif; margin: 0; background: #f5f6f8; color: #222; }
         header { background: #0b1e3f; color: #fff; padding: 16px 32px; }
@@ -72,7 +72,7 @@
 <body>
     <header>
         <h1>Product search demo</h1>
-        <p>Optimizely Search &amp; Navigation with the Find Toolbox: synonyms, MinimumShouldMatch, relevance, typo and partial word matching, multi-select facets.</p>
+        <p>Optimizely Search &amp; Navigation with the toolbox: synonyms, MinimumShouldMatch, relevance, typo and partial word matching, multi-select facets.</p>
     </header>
 
     <form class="search" method="get">
@@ -133,7 +133,7 @@
 
             <div class="toolbox">
                 <strong>Engine:</strong>
-                <a class="@(Model.Request.Engine == "toolbox" ? "on" : "")" href="@Link(setting: "engine", settingValue: "toolbox")">Find Toolbox</a>
+                <a class="@(Model.Request.Engine == "toolbox" ? "on" : "")" href="@Link(setting: "engine", settingValue: "toolbox")">Toolbox</a>
                 <a class="@(Model.Request.Engine == "find" ? "on" : "")" href="@Link(setting: "engine", settingValue: "find")">plain Find (OR)</a>
                 <a class="@(Model.Request.Engine == "find-and" ? "on" : "")" href="@Link(setting: "engine", settingValue: "find-and")">plain Find (AND)</a>
                 <br /><strong>Language (field suffix + analyzer):</strong>

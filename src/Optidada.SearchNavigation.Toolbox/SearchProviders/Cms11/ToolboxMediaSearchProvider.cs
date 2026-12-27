@@ -35,7 +35,7 @@ namespace Optidada.SearchNavigation.Toolbox.SearchProviders
         public override string Area => FindContentSearchProviderConstants.MediaArea;
 
         /// <inheritdoc />
-        public override string Category => "Find Toolbox - Media";
+        public override string Category => "Search & Navigation Toolbox - Media";
 
         /// <summary>Created by the CMS (dependency injection).</summary>
         public ToolboxMediaSearchProvider(LocalizationService localizationService,

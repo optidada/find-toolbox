@@ -1,0 +1,117 @@
+using EPiServer;
+using EPiServer.Core;
+using EPiServer.DataAccess;
+using EPiServer.Find;
+using EPiServer.Security;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading.Tasks;
+using ToolboxTestHarness.ProductDemo;
+#if NETFRAMEWORK
+using AlloyContainer = AlloyCms11.Models.Pages.ContainerPage;
+#else
+using AlloyContainer = AlloyCms12.Models.Pages.ContainerPage;
+#endif
+
+namespace ToolboxTestHarness.SearchDemo
+{
+    /// <summary>
+    /// Runs the search of a <see cref="SearchDemoPage"/>: page settings + query string => <see cref="ProductSearchRequest"/>.
+    /// The Find query itself (toolbox chain, facets) is in <see cref="ProductSearchService"/>.
+    /// </summary>
+    public class SearchDemoService
+    {
+        public const string PageName = "Search demo";
+        private static readonly string[] ComparedEngines = { "toolbox", "find", "find-and" };
+
+        private readonly IContentRepository _contentRepository;
+        private readonly ProductSearchService _products;
+
+        public SearchDemoService(IContentRepository contentRepository, IClient client)
+        {
+            _contentRepository = contentRepository;
+            _products = new ProductSearchService(contentRepository, client);
+        }
+
+        private static CultureInfo Culture => CultureInfo.GetCultureInfo(TestDataset.Language);
+
+        /// <summary>Creates a search demo page below the start page, unless there already is one.</summary>
+        public void EnsurePage()
+        {
+            if (_contentRepository.GetChildren<SearchDemoPage>(ContentReference.StartPage, Culture).Any())
+            {
+                return;
+            }
+
+            var page = _contentRepository.GetDefault<SearchDemoPage>(ContentReference.StartPage, Culture);
+            page.Name = PageName;
+            _contentRepository.Save(page, SaveAction.Publish, AccessLevel.NoAccess);
+        }
+
+        public async Task<SearchDemoViewModel> SearchAsync(SearchDemoPage page, SearchDemoQuery query)
+        {
+            var request = CreateRequest(page, query);
+            var root = GetProductRoot(page, request.Lang);
+            if (ContentReference.IsNullOrEmpty(root))
+            {
+                return new SearchDemoViewModel(page, query, request, new ProductSearchResult { Request = request }) { NeedsSeed = true };
+            }
+
+            // The comparison is sent together with the page's own search
+            var compare = page.ShowDemoPanel && !string.IsNullOrWhiteSpace(request.Q);
+            var (result, comparison) = await _products.SearchAndCompareAsync(request, compare ? ComparedEngines : new string[0], 3, root);
+            var model = new SearchDemoViewModel(page, query, request, result);
+            model.Comparison = comparison.Select(c => new DemoComparison
+            {
+                Label = c.Key == "toolbox" ? "With the toolbox" : c.Key == "find" ? "Without it (any word)" : "Without it (all words)",
+                Url = model.EngineUrl(c.Key),
+                Selected = c.Key == request.Engine,
+                Total = c.Value.Total,
+                TopHits = c.Value.Hits.Select(h => h.Name).ToList(),
+            }).ToList();
+
+            return model;
+        }
+
+        private static ProductSearchRequest CreateRequest(SearchDemoPage page, SearchDemoQuery query)
+        {
+            // Visitors can only override the page's settings through the demo panel
+            var overrides = page.ShowDemoPanel ? query : new SearchDemoQuery();
+            var pageLanguage = page.Language?.Name == ProductDataset.SwedishLanguage ? "sv" : "en";
+            var msm = MinimumShouldMatchSelectionFactory.Options.Any(o => o.Key == overrides.Msm) ? overrides.Msm : page.MinimumShouldMatch;
+
+            return new ProductSearchRequest
+            {
+                Q = query.Q,
+                Category = query.Category,
+                Brand = query.Brand,
+                Color = query.Color,
+                // Unknown price ranges in the URL are ignored
+                Price = query.Price.Where(ProductDataset.PriceRangeKeys.Contains).ToList(),
+                Sort = new[] { "price-asc", "price-desc", "name" }.Contains(query.Sort) ? query.Sort : "relevance",
+                P = System.Math.Max(1, System.Math.Min(100, query.P ?? 1)),
+                PageSize = page.PageSize > 0 ? System.Math.Min(100, page.PageSize) : 10,
+                Engine = new[] { "find", "find-and" }.Contains(overrides.Engine) ? overrides.Engine : "toolbox",
+                Lang = new[] { "en", "sv" }.Contains(overrides.Lang) ? overrides.Lang : pageLanguage,
+                Msm = msm == MinimumShouldMatchSelectionFactory.AnyWord ? null : msm,
+                Synonyms = overrides.Synonyms ?? page.UseSynonyms,
+                Relevance = overrides.Relevance ?? page.UseRelevance,
+                Fuzzy = overrides.Fuzzy ?? page.UseFuzzy,
+                Wildcard = overrides.Wildcard ?? page.UseWildcard,
+            };
+        }
+
+        private ContentReference GetProductRoot(SearchDemoPage page, string language)
+        {
+            if (!ContentReference.IsNullOrEmpty(page.ProductRoot))
+            {
+                return page.ProductRoot;
+            }
+
+            var name = language == "sv" ? ProductDataset.SwedishContainerName : ProductDataset.ContainerName;
+            return _contentRepository.GetChildren<AlloyContainer>(ContentReference.StartPage, Culture)
+                                     .FirstOrDefault(c => c.Name == name)?.ContentLink;
+        }
+    }
+}

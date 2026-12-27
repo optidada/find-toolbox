@@ -41,6 +41,9 @@ public class Startup
         // Test harness for the Find Toolbox integration tests
         services.AddTransient<ToolboxTestService>();
 
+        // Search demo page type (Shared/ToolboxTestHarness/SearchDemo)
+        services.AddTransient<ToolboxTestHarness.SearchDemo.SearchDemoService>();
+
         // Required by Wangkanai.Detection
         services.AddDetection();
 

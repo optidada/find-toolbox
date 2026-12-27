@@ -154,6 +154,19 @@ namespace ToolboxTestHarness.ProductDemo
         public bool? FuzzyLanguageField { get; set; }
         public bool? WildcardLanguageField { get; set; }
 
+        /// <summary>relevance (default) | price-asc | price-desc | name</summary>
+        public string Sort { get; set; } = "relevance";
+
+        /// <summary>
+        /// Hits fetched per query. A query with no more hits than this needs one Find request, however it is narrowed,
+        /// sorted or paged afterwards. The tests lower it to run the other path.
+        /// </summary>
+        public int WindowSize { get; set; } = 100;
+
+        /// <summary>Page number, from 1.</summary>
+        public int P { get; set; } = 1;
+        public int PageSize { get; set; } = 40;
+
         /// <summary>Bypass caches (tests).</summary>
         public bool NoCache { get; set; }
     }
@@ -164,6 +177,7 @@ namespace ToolboxTestHarness.ProductDemo
         public string Category { get; set; }
         public string Brand { get; set; }
         public string Color { get; set; }
+        public string Description { get; set; }
         public double Price { get; set; }
         public double Score { get; set; }
     }

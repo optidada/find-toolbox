@@ -58,6 +58,33 @@ namespace Optidada.SearchNavigation.Toolbox.IntegrationTests
             }
         }
 
+        /// <summary>
+        /// Narrowing hits that are already fetched must give the same answer as letting Find do it (more hits than the window).
+        /// </summary>
+        [SkippableTheory]
+        [MemberData(nameof(Sites))]
+        public async Task Facets_sorting_and_paging_are_the_same_in_memory_and_in_find(string site)
+        {
+            var price = "price=" + Uri.EscapeDataString(ProductDataset.PriceRangeKeys.ElementAt(2));
+            foreach (var query in new[] { "", "sort=name&p=2", "brand=Fabrikam", "brand=Fabrikam&brand=Contoso&color=Black", price + "&sort=name",
+                                          Q("laptop") + "&color=Black", Q("laptop") + "&sort=price-desc", Q("fabrikam camera") + "&brand=Fabrikam&" + price,
+                                          Q("tv") + "&brand=NoSuchBrand" })
+            {
+                var inMemory = await Search(site, query);
+                var inFind = await Search(site, query + "&windowSize=5");
+
+                Assert.Equal(inFind.Total, inMemory.Total);
+                Assert.Equal(inFind.FacetTotals, inMemory.FacetTotals);
+                Assert.Equal(inFind.Facets, inMemory.Facets);
+                Assert.Equal(inFind.Hits.Count, inMemory.Hits.Count);
+                if (query.Contains("sort=name") || inFind.Total <= 10)
+                {
+                    // Without a sort order, or with equal prices, Find does not define the order: compare the set
+                    Assert.Equal(inFind.Hits.Select(h => h.Name).OrderBy(n => n), inMemory.Hits.Select(h => h.Name).OrderBy(n => n));
+                }
+            }
+        }
+
         [SkippableTheory]
         [MemberData(nameof(Sites))]
         public async Task Browsing_without_a_query_shows_all_products(string site)
@@ -216,6 +243,18 @@ namespace Optidada.SearchNavigation.Toolbox.IntegrationTests
             var result = await Search(site, Q("koppar") + "&lang=sv");
 
             Assert.Contains("Kaffekopp i porslin", result.Hits.Select(h => h.Name));
+        }
+
+        [SkippableTheory]
+        [MemberData(nameof(Sites))]
+        public async Task Color_in_the_query_combines_with_synonyms(string site)
+        {
+            var phones = await Search(site, Q("black mobile phone"));
+            var laptops = await Search(site, Q("black laptop"));
+
+            Assert.Equal(new[] { "Contoso Smartphone X", "Litware Rugged Mobile Phone", "Northwind Mobile Phone Classic" }, phones.Hits.Select(h => h.Name).OrderBy(n => n));
+            Assert.NotEmpty(laptops.Hits);
+            Assert.All(laptops.Hits, h => Assert.Equal("Black Laptops", h.Color + " " + h.Category));
         }
 
         [SkippableTheory]

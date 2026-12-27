@@ -27,6 +27,10 @@ namespace Optidada.SearchNavigation.Toolbox.SearchProviders
     {
         private const string AllowedTypes = "allowedTypes";
         private const string RestrictedTypes = "restrictedTypes";
+        private const string FilterOnDeleted = "filterOnDeleted";
+
+        // What the CMS fills in when the caller does not ask for a number of results. The edit UI never does.
+        private static readonly int UnspecifiedMaxResults = new Query(string.Empty).MaxResults;
 
         /// <summary>
         /// Runs a provider search the way the CMS edit UI expects it: toolbox query, the provider's content type, the UI's
@@ -58,6 +62,11 @@ namespace Optidada.SearchNavigation.Toolbox.SearchProviders
             var search = FieldQuery(query.SearchQuery, query.MaxResults, isPageSearch, addContentSpecificFields)
                 .Filter(x => x.MatchTypeHierarchy(typeof(TContent)));
 
+            if (ExcludesDeleted(query))
+            {
+                search = search.ExcludeDeleted();
+            }
+
             var filterContext = FilterContext.Create<IContentData, ContentType>(query);
             search = FilterFactory.Instance.AllowedTypesFilter(search, filterContext, ContentTypes(AllowedTypes));
             search = FilterFactory.Instance.RestrictedTypesFilter(search, filterContext, ContentTypes(RestrictedTypes));
@@ -88,11 +97,21 @@ namespace Optidada.SearchNavigation.Toolbox.SearchProviders
             return Load<TContent>(contentLoader, references).ToList();
         }
 
-        /// <summary>Max results: the smaller of what the UI asks for and <see cref="ToolboxOptions.SearchProviderMaxResults"/>.</summary>
+        /// <summary>The edit UI asks for content in the trash to be left out with the "filterOnDeleted" parameter.</summary>
+        public static bool ExcludesDeleted(Query query)
+            => query.Parameters != null
+               && query.Parameters.TryGetValue(FilterOnDeleted, out var value)
+               && bool.TryParse(value?.ToString(), out var exclude)
+               && exclude;
+
+        /// <summary>
+        /// Max results: <see cref="ToolboxOptions.SearchProviderMaxResults"/>, or fewer when the caller asks for fewer. The CMS
+        /// default (10) counts as "not specified": the edit UI never passes a number, so the option could otherwise only lower it.
+        /// </summary>
         public static int MaxResults(int requested)
         {
             var max = Math.Max(1, ToolboxOptions.Current.SearchProviderMaxResults);
-            return requested > 0 ? Math.Min(requested, max) : max;
+            return requested > 0 && requested != UnspecifiedMaxResults ? Math.Min(requested, max) : max;
         }
 
         private static ITypeSearch<IContentData> FieldQuery(string searchQuery, int maxResults, bool isPageSearch,
@@ -182,7 +201,7 @@ namespace Optidada.SearchNavigation.Toolbox.SearchProviders
         /// <summary>The content types the UI asks for ("allowedTypes" / "restrictedTypes" are UI descriptor type identifiers).</summary>
         private static IEnumerable<Type> ContentTypesFromQuery(Query query, string parameter, UIDescriptorRegistry uiDescriptorRegistry, Func<IEnumerable<ContentType>> listContentTypes)
         {
-            if (!query.Parameters.ContainsKey(parameter) || !(query.Parameters[parameter] is JArray array))
+            if (query.Parameters == null || !query.Parameters.TryGetValue(parameter, out var value) || !(value is JArray array))
             {
                 return Enumerable.Empty<Type>();
             }

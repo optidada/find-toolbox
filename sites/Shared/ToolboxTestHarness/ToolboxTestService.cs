@@ -113,18 +113,54 @@ namespace ToolboxTestHarness
             products.AddRange(Products.SeedProducts(GetOrCreateContainer(ProductDataset.SwedishContainerName).ContentLink,
                 ProductDataset.SwedishProducts, CultureInfo.GetCultureInfo(ProductDataset.SwedishLanguage)));
 
+            var assets = new AssetSeeder(_contentRepository).Seed();
+
             // Publishing indexes through the event queue; index explicitly so the tests do not race the queue.
 #if NETFRAMEWORK
             ContentIndexer.Instance.Index(pages);
             ContentIndexer.Instance.Index(products);
+            ContentIndexer.Instance.Index(assets);
 #else
             await ContentIndexer.Instance.IndexAsync(pages);
             await ContentIndexer.Instance.IndexAsync(products);
+            await ContentIndexer.Instance.IndexAsync(assets);
 #endif
 
+            await WaitForAssetsAsync(assets);
             await SeedSynonymsAsync();
+            new SearchDemo.SearchDemoService(_contentRepository, _client).EnsurePage();
 
             return new { container = container.ContentLink.ID, pages = pages.Count, synonyms = TestDataset.Synonyms.Length, site = SiteName };
+        }
+
+        /// <summary>
+        /// Waits until the assets are in the index in their current state (trashed or not). The provider queries cannot carry a
+        /// <see cref="CacheBuster"/>, so an answer from before that would be cached by the CDN and fail the tests.
+        /// </summary>
+        private async Task WaitForAssetsAsync(List<IContent> assets)
+        {
+            async Task<bool> Indexed(bool deleted)
+            {
+                var names = assets.Where(a => a.IsDeleted == deleted).Select(a => a.Name).ToList();
+                var search = _client.Search<IContentData>()
+                                    .Filter(x => ((IContent)x).Name.In(names))
+                                    .Filter(x => ((IContent)x).IsDeleted.Match(deleted))
+                                    .Filter(x => !((IContent)x).Name.Match(CacheBuster()))
+                                    .Select(x => ((IContent)x).Name)
+                                    .Take(0);
+                return (await GetResultAsync(search)).TotalMatching == names.Count;
+            }
+
+            var deadline = DateTime.UtcNow.AddSeconds(60);
+            while (!(await Indexed(false) && await Indexed(true)))
+            {
+                if (DateTime.UtcNow > deadline)
+                {
+                    throw new TimeoutException("The test assets are not searchable after 60 seconds.");
+                }
+
+                await Task.Delay(1000);
+            }
         }
 
         /// <summary>
@@ -247,7 +283,9 @@ namespace ToolboxTestHarness
 
             // Idempotent: both test sites share the index, so do not touch the synonyms when they are already right
             // (deleting and re-adding them would briefly remove them while the other site's tests run).
-            bool Same(Synonym s, TestDataset.TestSynonym t) => s.Phrase == t.Phrase && s.SynonymPhrase == t.Synonym && s.Bidirectional == t.Bidirectional;
+            // Find stores synonyms in lower case.
+            bool Same(Synonym s, TestDataset.TestSynonym t) => string.Equals(s.Phrase, t.Phrase, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(s.SynonymPhrase, t.Synonym, StringComparison.OrdinalIgnoreCase) && s.Bidirectional == t.Bidirectional;
             if (current.Count == all.Count && all.All(t => current.Any(s => Same(s, t))))
             {
                 return;
@@ -285,6 +323,10 @@ namespace ToolboxTestHarness
         private static Task<SearchResults<T>> GetResultAsync<T>(ISearch<T> search) => Task.FromResult(search.GetResult());
 
         private static Task<UnifiedSearchResults> GetUnifiedResultAsync(ITypeSearch<ISearchContent> search) => Task.FromResult(search.GetResult());
+
+        private static Task<List<SearchResults<T>>> GetMultiResultAsync<T>(IMultiSearch<T> search) => Task.FromResult(search.GetResult().ToList());
+
+        private static Task<List<UnifiedSearchResults>> GetMultiResultAsync(IMultiSearch<UnifiedSearchHit> search) => Task.FromResult(search.GetResult().ToList());
 #else
         private EPiServer.Find.Optimizations.Synonyms.SynonymsClient Synonyms => (EPiServer.Find.Optimizations.Synonyms.SynonymsClient)_client.Optimizations().Synonyms();
 
@@ -298,6 +340,10 @@ namespace ToolboxTestHarness
         private static Task<SearchResults<T>> GetResultAsync<T>(ISearch<T> search) => search.GetResultAsync();
 
         private static Task<UnifiedSearchResults> GetUnifiedResultAsync(ITypeSearch<ISearchContent> search) => search.GetResultAsync();
+
+        private static async Task<List<SearchResults<T>>> GetMultiResultAsync<T>(IMultiSearch<T> search) => (await search.GetResultAsync()).ToList();
+
+        private static async Task<List<UnifiedSearchResults>> GetMultiResultAsync(IMultiSearch<UnifiedSearchHit> search) => (await search.GetResultAsync()).ToList();
 #endif
 
         private AlloyContainer GetOrCreateContainer(string name)
@@ -346,24 +392,36 @@ namespace ToolboxTestHarness
             if (request.Unified)
             {
                 // The way the README uses the toolbox: UnifiedSearch + SearchTitle
-                var search = ApplyToolbox(_client.UnifiedSearch(EPiServer.Find.Language.English).For(request.Q ?? string.Empty), request, x => x.SearchTitle, x => x.SearchText)
+                ITypeSearch<ISearchContent> Build(ITypeSearch<ISearchContent> start) => ApplyToolbox(start.For(request.Q ?? string.Empty), request, x => x.SearchTitle, x => x.SearchText)
                     .Filter(x => ((IContent)x).Ancestors().Match(containerId))
                     // Both test sites may share an index: only this site's page type (content IDs can coincide)
                     .Filter(x => x.MatchTypeHierarchy(typeof(AlloyPage)))
                     .Filter(x => !x.SearchTitle.Match(CacheBuster()))
                     .Take(100);
-                var result = await GetUnifiedResultAsync(request.Track ? search.Track() : search);
+                var search = Build(_client.UnifiedSearch(EPiServer.Find.Language.English));
+                var result = request.Multi
+                    ? (await GetMultiResultAsync(_client.MultiUnifiedSearch()
+                        .UnifiedSearch(EPiServer.Find.Language.English, s => s.For("something else").Take(1))
+                        .UnifiedSearch(EPiServer.Find.Language.English, Build)
+                        .SetTimeout(30000)))[1]
+                    : await GetUnifiedResultAsync(request.Track ? search.Track() : search);
                 titles = result.Hits.Select(hit => System.Net.WebUtility.HtmlDecode(hit.Document.Title)).ToList();
                 scores = result.Hits.Select(hit => (double)(hit.Score ?? 0)).ToList();
                 queryJson = GetQueryJson(search);
             }
             else
             {
-                var search = ApplyToolbox(_client.Search<AlloyPage>(EPiServer.Find.Language.English).For(request.Q ?? string.Empty), request, x => x.Name, x => x.SearchText())
+                ITypeSearch<AlloyPage> Build(ITypeSearch<AlloyPage> start) => ApplyToolbox(start.For(request.Q ?? string.Empty), request, x => x.Name, x => x.SearchText())
                     .Filter(x => x.Ancestors().Match(containerId))
                     .Filter(x => !x.Name.Match(CacheBuster()))
                     .Take(100);
-                var result = await GetResultAsync((request.Track ? search.Track() : search).Select(x => x.Name));
+                var search = Build(_client.Search<AlloyPage>(EPiServer.Find.Language.English));
+                var result = request.Multi
+                    ? (await GetMultiResultAsync(_client.MultiSearch<string>()
+                        .Search<AlloyPage, string>(EPiServer.Find.Language.English, s => s.For("something else").Take(1).Select(x => x.Name))
+                        .Search<AlloyPage, string>(EPiServer.Find.Language.English, s => Build(s).Select(x => x.Name))
+                        .SetTimeout(30000)))[1]
+                    : await GetResultAsync((request.Track ? search.Track() : search).Select(x => x.Name));
                 titles = result.Hits.Select(hit => hit.Document).ToList();
                 scores = result.Hits.Select(hit => (double)(hit.Score ?? 0)).ToList();
                 queryJson = GetQueryJson(search);
@@ -510,6 +568,18 @@ namespace ToolboxTestHarness
             return results.Select(r => System.Net.WebUtility.HtmlDecode(r.Title))
                           .Select(title => keyByTitle.TryGetValue(title, out var key) ? key : title)
                           .ToList();
+        }
+
+        /// <summary>
+        /// Runs a provider with exactly what the edit UI's global search sends: no number of results and no roots.
+        /// Returns the names of the results.
+        /// </summary>
+        public List<string> SearchLikeEditUi(EPiServer.Shell.Search.ISearchProvider provider, string q, bool excludeDeleted)
+        {
+            var parameters = new Dictionary<string, object> { ["filterOnDeleted"] = excludeDeleted };
+            return provider.Search(new EPiServer.Shell.Search.Query(q, parameters))
+                           .Select(r => System.Net.WebUtility.HtmlDecode(r.Title))
+                           .ToList();
         }
 
         /// <summary>

@@ -62,6 +62,7 @@ namespace Optidada.SearchNavigation.Toolbox.Synonyms
 
                 var newQuery = CreateQuery(queryText, main.Query);
                 newQuery.Toolbox.QueriesForMatch = expansion.QueriesForMatch.Take(Math.Max(1, _options.MaxQueriesForMatch)).ToArray();
+                newQuery.Toolbox.Clauses = expansion.Clauses.ToArray();
                 // One top level clause (one word or one synonym group): minimum_should_match has nothing to count
                 newQuery.Toolbox.IsSingleClause = expansion.ClauseCount == 1;
 

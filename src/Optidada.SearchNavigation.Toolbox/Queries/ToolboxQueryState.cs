@@ -22,6 +22,9 @@ namespace Optidada.SearchNavigation.Toolbox.Queries
         /// </summary>
         public string[]? QueriesForMatch { get; set; }
 
+        /// <summary>The top level clauses of the main query, set by UsingSynonymsImproved() and used by FuzzyMatch() and WildcardMatch().</summary>
+        internal QueryClause[]? Clauses { get; set; }
+
         /// <summary>A copy, for a query that replaces the current one.</summary>
         public ToolboxQueryState Clone() => (ToolboxQueryState)MemberwiseClone();
     }

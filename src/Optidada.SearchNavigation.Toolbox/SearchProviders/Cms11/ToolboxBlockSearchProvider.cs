@@ -35,7 +35,7 @@ namespace Optidada.SearchNavigation.Toolbox.SearchProviders
         public override string Area => FindContentSearchProviderConstants.BlockArea;
 
         /// <inheritdoc />
-        public override string Category => "Find Toolbox - Blocks";
+        public override string Category => "Search & Navigation Toolbox - Blocks";
 
         /// <summary>Created by the CMS (dependency injection).</summary>
         public ToolboxBlockSearchProvider(LocalizationService localizationService,

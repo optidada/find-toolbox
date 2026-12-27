@@ -26,7 +26,7 @@ public class ToolboxTestController : ControllerBase
 
     /// <param name="area">pages | media | blocks</param>
     [HttpGet("provider")]
-    public IActionResult Provider([FromQuery] string area, [FromQuery] string q, [FromServices] IServiceProvider services)
+    public IActionResult Provider([FromQuery] string area, [FromQuery] string q, [FromServices] IServiceProvider services, [FromQuery] bool editUi = false, [FromQuery] bool excludeDeleted = true)
     {
         if (!_environment.IsDevelopment())
         {
@@ -40,7 +40,7 @@ public class ToolboxTestController : ControllerBase
             _ => ActivatorUtilities.CreateInstance<Optidada.SearchNavigation.Toolbox.SearchProviders.ToolboxPageSearchProvider>(services),
         };
 
-        return Ok(_service.SearchWithProvider(provider, q));
+        return Ok(editUi ? _service.SearchLikeEditUi(provider, q, excludeDeleted) : _service.SearchWithProvider(provider, q));
     }
 
     /// <summary>Indexes all site content (the Alloy demo pages) so the search page has content.</summary>

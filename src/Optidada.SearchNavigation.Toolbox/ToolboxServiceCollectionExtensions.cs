@@ -8,7 +8,7 @@ namespace Microsoft.Extensions.DependencyInjection
     public static class ToolboxServiceCollectionExtensions
     {
         /// <summary>
-        /// Registers the Find Toolbox explicitly and optionally configures its options (CMS 12). The services are also
+        /// Registers the Search &amp; Navigation Toolbox explicitly and optionally configures its options (CMS 12). The services are also
         /// registered by their [ServiceConfiguration]/[Options] attributes; calling this documents the dependency in Startup.
         /// <code>services.AddSearchNavigationToolbox(o => o.MaxSynonymsPerPhrase = 5);</code>
         /// </summary>

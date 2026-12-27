@@ -11,10 +11,10 @@ namespace Optidada.SearchNavigation.Toolbox.Synonyms
     /// </summary>
     internal sealed class SynonymExpansion
     {
-        internal SynonymExpansion(string[] terms, string expandedQuery, bool hasSynonyms, IReadOnlyList<string> queriesForMatch, int clauseCount, int synonymsDropped = 0)
+        internal SynonymExpansion(string[] terms, string expandedQuery, bool hasSynonyms, IReadOnlyList<string> queriesForMatch, IReadOnlyList<QueryClause> clauses, int synonymsDropped = 0)
         {
             SynonymsDropped = synonymsDropped;
-            ClauseCount = clauseCount;
+            Clauses = clauses;
             Terms = terms;
             ExpandedQuery = expandedQuery;
             HasSynonyms = hasSynonyms;
@@ -33,7 +33,10 @@ namespace Optidada.SearchNavigation.Toolbox.Synonyms
         public string ExpandedQuery { get; }
 
         /// <summary>Number of top level clauses in <see cref="ExpandedQuery"/> (a synonym group counts as one).</summary>
-        public int ClauseCount { get; }
+        public int ClauseCount => Clauses.Count;
+
+        /// <summary>The top level clauses, in the order of the query.</summary>
+        public IReadOnlyList<QueryClause> Clauses { get; }
 
         /// <summary>True if at least one synonym matched.</summary>
         public bool HasSynonyms { get; }
@@ -104,7 +107,7 @@ namespace Optidada.SearchNavigation.Toolbox.Synonyms
 
                 if (!matched)
                 {
-                    segments.Add(new Segment(i, 1, terms[i], new List<string>()));
+                    segments.Add(new Segment(i, 1, terms[i], new List<string>()) { CorrectedGroup = CorrectedGroup(terms[i], synonyms, options) });
                     i++;
                 }
             }
@@ -137,9 +140,63 @@ namespace Optidada.SearchNavigation.Toolbox.Synonyms
                 }
             }
 
-            var clauseCount = segments.Sum(x => x.Synonyms.Count > 0 ? 1 : x.Length);
+            var clauses = segments.SelectMany(x =>
+            {
+                var words = terms.Skip(x.Start).Take(x.Length).ToArray();
+                return x.Synonyms.Count > 0
+                    ? new[] { new QueryClause(words, ExpandPhrase(x.Phrase, x.Synonyms, options.SynonymBoost)) }
+                    : words.Select(word => new QueryClause(new[] { word }, correctedGroup: x.CorrectedGroup));
+            }).ToList();
             return new SynonymExpansion(terms, query, segments.Any(x => x.Synonyms.Count > 0),
-                queriesForMatch.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), clauseCount, dropped);
+                queriesForMatch.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), clauses, dropped);
+        }
+
+        /// <summary>
+        /// The word with synonyms that <paramref name="word"/> is one typo away from, with those synonyms. Null when there is
+        /// none, or more than one (a guess).
+        /// </summary>
+        private static string? CorrectedGroup(string word, IDictionary<string, HashSet<string>>? synonyms, ToolboxOptions options)
+        {
+            if (!options.FuzzyMatchSynonyms || synonyms == null || word.Length < MinCorrectedLength || QueryText.IsQuoted(word))
+            {
+                return null;
+            }
+
+            var lower = word.ToLowerInvariant();
+            var prefix = Math.Min(Math.Max(0, options.FuzzyPrefixLength), lower.Length);
+            var matches = synonyms.Where(s => Math.Abs(s.Key.Length - lower.Length) <= 1
+                                              && s.Key.Length >= MinCorrectedLength
+                                              && s.Key.IndexOf(' ') < 0
+                                              && string.Compare(s.Key, 0, lower, 0, prefix, StringComparison.OrdinalIgnoreCase) == 0
+                                              && IsOneEditAway(s.Key.ToLowerInvariant(), lower))
+                                  .Take(2).ToList();
+            return matches.Count == 1
+                ? ExpandPhrase(matches[0].Key, matches[0].Value.Take(Math.Max(1, options.MaxSynonymsPerPhrase)), options.SynonymBoost)
+                : null;
+        }
+
+        // Shorter words have too many neighbours that are other words
+        private const int MinCorrectedLength = 5;
+
+        /// <summary>One letter added, missing or changed, or two neighbours swapped.</summary>
+        internal static bool IsOneEditAway(string a, string b)
+        {
+            var start = 0;
+            while (start < a.Length && start < b.Length && a[start] == b[start])
+            {
+                start++;
+            }
+
+            bool SameRest(int fromA, int fromB) => string.CompareOrdinal(a, fromA, b, fromB, int.MaxValue) == 0;
+
+            if (a.Length != b.Length)
+            {
+                return a.Length == b.Length + 1 ? SameRest(start + 1, start) : b.Length == a.Length + 1 && SameRest(start, start + 1);
+            }
+
+            return start < a.Length
+                   && (SameRest(start + 1, start + 1)
+                       || (start + 1 < a.Length && a[start] == b[start + 1] && a[start + 1] == b[start] && SameRest(start + 2, start + 2)));
         }
 
         private static readonly char[] BoostOrFuzzy = { '^', '~' };
@@ -159,6 +216,7 @@ namespace Optidada.SearchNavigation.Toolbox.Synonyms
             public int Length { get; }
             public string Phrase { get; }
             public List<string> Synonyms { get; }
+            public string? CorrectedGroup { get; set; }
         }
 
         private static string BuildQuery(string[] terms, List<Segment> segments, double synonymBoost)

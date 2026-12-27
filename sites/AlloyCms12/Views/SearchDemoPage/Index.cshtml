@@ -1,0 +1,182 @@
+@model ToolboxTestHarness.SearchDemo.SearchDemoViewModel
+@{
+    Layout = "~/Views/Shared/Layouts/_Root.cshtml";
+    var editMode = Html.ViewContext.IsInEditMode();
+}
+
+<style>
+    .sd { padding: 24px 0; }
+    .sd a { text-decoration: none; }
+    .sd-form { display: flex; gap: 8px; margin: 16px 0; }
+    .sd-form input[type=search] { flex: 1; height: auto; margin: 0; font-size: 18px; padding: 10px 14px; border: 1px solid #aaa; border-radius: 4px; box-sizing: border-box; }
+    .sd-form button { font-size: 16px; padding: 10px 24px; border: 0; border-radius: 4px; background: #0b5fff; color: #fff; }
+    .sd-hint { color: #666; font-size: 13px; }
+    .sd-examples a { margin-right: 4px; }
+    .sd-examples span { display: inline-block; margin-right: 14px; }
+    .sd-columns { display: flex; flex-wrap: wrap; gap: 32px; margin-top: 20px; }
+    .sd-facets { flex: 0 0 210px; }
+    .sd-facets h2 { font-size: 14px; line-height: 20px; margin: 0 0 4px; }
+    .sd-facets ul { list-style: none; margin: 0 0 20px; padding: 0; }
+    .sd-facets li a { display: flex; justify-content: space-between; padding: 4px 8px; border-radius: 4px; color: #222; }
+    .sd-facets li a:hover { background: #eef2ff; }
+    .sd-facets li a.on { background: #0b5fff; color: #fff; }
+    .sd-results { flex: 1 1 420px; min-width: 0; }
+    .sd-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-bottom: 1px solid #ddd; padding-bottom: 8px; }
+    .sd-options a { margin-left: 10px; }
+    .sd-options a.on, .sd-pager a.on { font-weight: bold; color: #222; }
+    .sd-chips { margin: 10px 0; }
+    .sd-chips a { display: inline-block; padding: 2px 10px; margin: 0 6px 4px 0; border-radius: 12px; background: #eef2ff; }
+    .sd-hit { display: flex; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid #eee; }
+    .sd-hit h3 { font-size: 18px; line-height: 24px; margin: 0; }
+    .sd-hit p { margin: 2px 0 0; }
+    .sd-price { font-size: 18px; font-weight: bold; white-space: nowrap; }
+    .sd-pager { margin: 16px 0; }
+    .sd-pager a { padding: 4px 10px; }
+    .sd-panel { margin-top: 32px; padding: 16px 20px; border: 1px solid #ddd; border-radius: 6px; background: #fafafa; }
+    .sd-panel h2 { font-size: 18px; line-height: 24px; margin: 0 0 8px; }
+    .sd-panel pre { white-space: pre-wrap; font-size: 12px; background: #fff; border: 1px solid #eee; padding: 10px; }
+    .sd-compare { width: 100%; margin: 8px 0 16px; border-collapse: collapse; }
+    .sd-compare th, .sd-compare td { text-align: left; vertical-align: top; padding: 6px 10px; border-bottom: 1px solid #e5e5e5; }
+    .sd-compare tr.on { background: #eef2ff; }
+</style>
+
+<div class="sd">
+    <h1 @Html.EditAttributes(x => x.CurrentPage.PageName)>@Model.CurrentPage.PageName</h1>
+    <p @Html.EditAttributes(x => x.CurrentPage.IntroText)>@Model.CurrentPage.IntroText</p>
+
+    @* GET keeps searches linkable; in edit mode it would drop the CMS's own query string, so POST there *@
+    <form class="sd-form" role="search" method="@(editMode ? "post" : "get")">
+        <input type="search" name="q" value="@Model.Request.Q" placeholder="Search products" aria-label="Search products" />
+        @foreach (var field in Model.HiddenFields)
+        {
+            <input type="hidden" name="@field.Key" value="@field.Value" />
+        }
+        <button type="submit">Search</button>
+    </form>
+
+    @if (Model.CurrentPage.ShowDemoPanel)
+    {
+        <div class="sd-examples sd-hint">
+            Try:
+            @foreach (var example in Model.Examples)
+            {
+                <span><a href="@example.Url">@example.Label</a> (@example.Hint)</span>
+            }
+        </div>
+    }
+
+    @if (Model.NeedsSeed)
+    {
+        <div class="sd-panel">
+            <h2>No products to search yet</h2>
+            <p>Add the demo products and synonyms by sending a POST to <code>/toolbox-test/seed</code>, or set <strong>Product root</strong> on this page to a page with products below it.</p>
+        </div>
+    }
+    else
+    {
+        <div class="sd-columns">
+            @if (Model.CurrentPage.ShowFacets && Model.Facets.Count > 0)
+            {
+                <nav class="sd-facets" aria-label="Filters">
+                    @foreach (var facet in Model.Facets)
+                    {
+                        <h2>@facet.Label</h2>
+                        <ul>
+                            @foreach (var value in facet.Values)
+                            {
+                                <li><a href="@value.Url" rel="nofollow" class="@(value.Selected ? "on" : "")" aria-current="@(value.Selected ? "true" : "false")"><span>@value.Label</span><span>@value.Count</span></a></li>
+                            }
+                        </ul>
+                    }
+                </nav>
+            }
+
+            <div class="sd-results">
+                <div class="sd-bar">
+                    <strong>@Model.Result.Total @(Model.Result.Total == 1 ? "product" : "products")</strong>
+                    <span class="sd-options">
+                        Sort by
+                        @foreach (var option in Model.SortOptions)
+                        {
+                            <a href="@option.Url" rel="nofollow" class="@(option.Selected ? "on" : "")">@option.Label</a>
+                        }
+                    </span>
+                </div>
+
+                @if (Model.ActiveFilters.Count > 0)
+                {
+                    <div class="sd-chips">
+                        @foreach (var filter in Model.ActiveFilters)
+                        {
+                            <a href="@filter.Url" rel="nofollow" aria-label="Remove filter @filter.Label">@filter.Label &#x2715;</a>
+                        }
+                        <a href="@Model.ClearFiltersUrl" rel="nofollow">Clear all</a>
+                    </div>
+                }
+
+                @if (Model.Result.Total == 0)
+                {
+                    <p>No products match your search. Try fewer words or remove a filter.</p>
+                }
+
+                @foreach (var hit in Model.Result.Hits)
+                {
+                    <div class="sd-hit">
+                        <div>
+                            <h3>@hit.Name</h3>
+                            <p>@hit.Description</p>
+                            <p class="sd-hint">@hit.Category &middot; @hit.Brand &middot; @hit.Color</p>
+                        </div>
+                        <div class="sd-price">$@hit.Price.ToString("N0")</div>
+                    </div>
+                }
+
+                @if (Model.PageCount > 1)
+                {
+                    <nav class="sd-pager" aria-label="Pages">
+                        @foreach (var link in Model.Pages)
+                        {
+                            <a href="@link.Url" class="@(link.Selected ? "on" : "")">@link.Label</a>
+                        }
+                    </nav>
+                }
+            </div>
+        </div>
+
+        if (Model.CurrentPage.ShowDemoPanel)
+        {
+            <div class="sd-panel">
+                @if (Model.Comparison.Count > 0)
+                {
+                    <h2>The same search with and without the toolbox</h2>
+                    <table class="sd-compare">
+                        <tr><th>Search</th><th>Products</th><th>First three</th></tr>
+                        @foreach (var row in Model.Comparison)
+                        {
+                            <tr class="@(row.Selected ? "on" : "")">
+                                <td><a href="@row.Url" rel="nofollow">@row.Label</a></td>
+                                <td>@row.Total</td>
+                                <td>@string.Join(", ", row.TopHits)</td>
+                            </tr>
+                        }
+                    </table>
+                }
+
+                <h2>Try the settings</h2>
+                <p class="sd-options">Products: @foreach (var option in Model.Languages) { <a href="@option.Url" rel="nofollow" class="@(option.Selected ? "on" : "")">@option.Label</a> }</p>
+                <p class="sd-options">Search with: @foreach (var option in Model.Engines) { <a href="@option.Url" rel="nofollow" class="@(option.Selected ? "on" : "")">@option.Label</a> }</p>
+                @if (Model.Request.Engine == "toolbox")
+                {
+                    <p class="sd-options">Must match: @foreach (var option in Model.MatchOptions) { <a href="@option.Url" rel="nofollow" class="@(option.Selected ? "on" : "")">@option.Label</a> }</p>
+                    <p class="sd-options">Turn on or off: @foreach (var option in Model.Switches) { <a href="@option.Url" rel="nofollow" class="@(option.Selected ? "on" : "")">@option.Label: @(option.Selected ? "on" : "off")</a> }</p>
+                }
+
+                <details>
+                    <summary>Code and query used</summary>
+                    <pre>@Model.Result.ToolboxChain</pre>
+                    <pre>@Model.Result.QueryJson</pre>
+                </details>
+            </div>
+        }
+    }
+</div>

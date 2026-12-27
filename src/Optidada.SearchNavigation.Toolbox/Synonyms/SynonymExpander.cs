@@ -11,10 +11,10 @@ namespace Optidada.SearchNavigation.Toolbox.Synonyms
     /// </summary>
     internal sealed class SynonymExpansion
     {
-        internal SynonymExpansion(string[] terms, string expandedQuery, bool hasSynonyms, IReadOnlyList<string> queriesForMatch, int clauseCount, int synonymsDropped = 0)
+        internal SynonymExpansion(string[] terms, string expandedQuery, bool hasSynonyms, IReadOnlyList<string> queriesForMatch, IReadOnlyList<QueryClause> clauses, int synonymsDropped = 0)
         {
             SynonymsDropped = synonymsDropped;
-            ClauseCount = clauseCount;
+            Clauses = clauses;
             Terms = terms;
             ExpandedQuery = expandedQuery;
             HasSynonyms = hasSynonyms;
@@ -33,7 +33,10 @@ namespace Optidada.SearchNavigation.Toolbox.Synonyms
         public string ExpandedQuery { get; }
 
         /// <summary>Number of top level clauses in <see cref="ExpandedQuery"/> (a synonym group counts as one).</summary>
-        public int ClauseCount { get; }
+        public int ClauseCount => Clauses.Count;
+
+        /// <summary>The top level clauses, in the order of the query.</summary>
+        public IReadOnlyList<QueryClause> Clauses { get; }
 
         /// <summary>True if at least one synonym matched.</summary>
         public bool HasSynonyms { get; }
@@ -137,9 +140,15 @@ namespace Optidada.SearchNavigation.Toolbox.Synonyms
                 }
             }
 
-            var clauseCount = segments.Sum(x => x.Synonyms.Count > 0 ? 1 : x.Length);
+            var clauses = segments.SelectMany(x =>
+            {
+                var words = terms.Skip(x.Start).Take(x.Length).ToArray();
+                return x.Synonyms.Count > 0
+                    ? new[] { new QueryClause(words, ExpandPhrase(x.Phrase, x.Synonyms, options.SynonymBoost)) }
+                    : words.Select(word => new QueryClause(new[] { word }));
+            }).ToList();
             return new SynonymExpansion(terms, query, segments.Any(x => x.Synonyms.Count > 0),
-                queriesForMatch.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), clauseCount, dropped);
+                queriesForMatch.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), clauses, dropped);
         }
 
         private static readonly char[] BoostOrFuzzy = { '^', '~' };

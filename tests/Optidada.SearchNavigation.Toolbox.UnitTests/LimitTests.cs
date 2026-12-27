@@ -120,6 +120,36 @@ namespace Optidada.SearchNavigation.Toolbox.UnitTests
             Assert.Equal("abc~ t1x~ t2x~", fuzzy);
         }
 
+        private static string Variant(EPiServer.Find.IQueriedSearch<Doc> search, string marker)
+            => QueryStrings(QueryJson(search)).Select(q => (string)q["query"]).Single(q => q.Contains(marker));
+
+        [Theory]
+        [InlineData("northwnd tv", "northwnd~ tv")]                             // too short for typos, still required
+        [InlineData("one1 two2 three3 four4 five5", "one1~ two2~ three3~ four4 five5")]
+        [InlineData("piza \"new york\"", "piza~ \"new york\"")]
+        public void Words_without_typo_matching_still_count_for_minimum_should_match(string query, string expected)
+        {
+            Assert.Equal(expected, Variant(For(query).MinimumShouldMatch("2<-25%").FuzzyMatch(x => x.Title), "~"));
+            Assert.Equal(expected.Replace("~", "*"), Variant(For(query).MinimumShouldMatch("2<-25%").WildcardMatch(x => x.Title), "*"));
+            Assert.Equal(expected, Variant(For(query).WithAndAsDefaultOperator().FuzzyMatch(x => x.Title), "~"));
+        }
+
+        [Fact]
+        public void Typo_query_has_the_synonyms_of_the_main_query()
+        {
+            var tv = new SynonymService(new FakeSynonymProvider(("tv", "television", true), ("mobile phone", "smartphone", false)), new ToolboxOptions());
+
+            Assert.Equal("northwnd~ (tv OR television^0.1)", Variant(For("northwnd tv").MinimumShouldMatch("2<-25%").UsingSynonymsImproved(tv).FuzzyMatch(x => x.Title), "~"));
+            Assert.Equal("black~ (television~ OR (television OR tv^0.1))", Variant(For("black television").MinimumShouldMatch("100%").UsingSynonymsImproved(tv).FuzzyMatch(x => x.Title), "~"));
+            Assert.Equal("litwre~ ((mobile AND phone) OR smartphone^0.1)", Variant(For("litwre mobile phone").MinimumShouldMatch("100%").UsingSynonymsImproved(tv).FuzzyMatch(x => x.Title), "~"));
+        }
+
+        [Fact]
+        public void Typo_query_without_required_words_only_has_the_typo_words()
+        {
+            Assert.Equal("northwnd~", Variant(For("northwnd tv").FuzzyMatch(x => x.Title), "~"));
+        }
+
         [Fact]
         public void Fuzzy_prefix_length_comes_from_options()
         {

@@ -9,3 +9,5 @@ obj
 **/App_Data/*
 !sites/AlloyCms12/App_Data/DefaultSiteContent.episerverdata
 *.user
+
+__pycache__/

@@ -1,10 +1,10 @@
 """
-Run with both test sites started (see README). Writes evaluation.json.
+Run with both test sites started (see docs/development.md). Writes evaluation.json.
 
 Search quality evaluation on the product demo: plain Find (OR / AND, built-in synonyms) vs the Find Toolbox.
 Relevant products per query are judged from the product data.
 """
-import json, sys, urllib.parse, urllib.request
+import json, os, sys, urllib.parse, urllib.request
 
 
 # name, category, brand
@@ -50,6 +50,25 @@ QUERIES = [
     ("headphnes", cat("Headphones") - one("Northwind Gaming Headset"), "typo"),
     ("televisoin", cat("TVs"), "typo + synonym"),
     ("cam", cat("Cameras"), "partial word"),
+    # Short words, typos next to other words, longer searches
+    ("contoso tv", brandcat("Contoso", "TVs"), "brand + synonym"),
+    ("fabrikm tv", brandcat("Fabrikam", "TVs"), "typo + synonym"),
+    ("8k tv", one("Contoso 8K Television 85"), "short words"),
+    ("4k camera", one("Fabrikam Action Camera 4K"), "short words"),
+    ("tv 65", one("Fabrikam OLED Television 65"), "short words"),
+    ("kitchen television", one("Tailspin Kitchen TV 24"), "specific + synonym"),
+    ("litwre laptop", brandcat("Litware", "Laptops"), "typo + synonym"),
+    ("northwind notbook", brandcat("Northwind", "Laptops"), "typo + synonym"),
+    ("smartphne", cat("Phones") - one("Fabrikam Flip Phone"), "typo + synonym"),
+    ("earbud", cat("Headphones") - one("Northwind Gaming Headset"), "one-way synonym"),
+    ("wireless headphones", {"Contoso Wireless Headphones", "Contoso True Wireless Earbuds"}, "specific"),
+    ("noise canceling headphones", one("Fabrikam Noise Cancelling Headphones"), "typo"),
+    ("litware mobile phone", brandcat("Litware", "Phones"), "brand + synonym"),
+    ("rugged phone", one("Litware Rugged Mobile Phone"), "specific"),
+    ("vlog camera", one("Fabrikam Vlogging Camera"), "partial word"),
+    ("contoso business laptop 15 inch", one("Contoso Business Laptop 15"), "long"),
+    ("tailspin kids headphones with microphone", one("Tailspin Kids Headphones"), "long"),
+    ("northwind 360 degree camera", one("Northwind 360 Camera"), "long"),
 ]
 
 ENGINES = [("find", "Find, OR"), ("find-and", "Find, AND"), ("toolbox", "Find Toolbox")]
@@ -100,4 +119,4 @@ if __name__ == "__main__":
         for e, label in ENGINES:
             s = summary[e]
             print("  %-13s recall %.0f%%  precision %.0f%%  MRR %.2f  zero-hit queries %d  perfect %d/%d" % (label, s["recall"] * 100, s["precision"] * 100, s["rr"], s["zero"], s["perfect"], len(QUERIES)))
-    json.dump(results, open("evaluation.json", "w"), indent=1)
+    json.dump(results, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "evaluation.json"), "w"), indent=1)

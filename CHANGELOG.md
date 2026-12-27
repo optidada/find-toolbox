@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.0.0-beta.5
+
+- Settings page in the CMS admin for all `ToolboxOptions` (CMS 11 and CMS 12).
+- The edit UI search providers are now called "Search & Navigation Toolbox - Pages / Media / Blocks". Class names are
+  unchanged, so enabled providers and their order are kept.
+- Fix (CMS 11): `SetTimeout()` on a `MultiSearch` had no effect; Find 13 ignores timeouts set on the individual searches.
+- Fix: the edit UI search providers never returned more than 10 hits; `SearchProviderMaxResults` could only lower it.
+- Fix: the edit UI search providers leave out content in the trash when the edit UI asks for it.
+- Tests: all extensions inside `MultiSearch()` and `MultiUnifiedSearch()` on CMS 11 and CMS 12.
+- Test sites: "Search demo" page type with facets, sorting, paging and a comparison with plain Find.
+
 ## 3.0.0-beta.4
 
 - The CMS 11 build targets `net472` instead of `net48`: CMS 11 sites on .NET Framework 4.7.2 can now install the

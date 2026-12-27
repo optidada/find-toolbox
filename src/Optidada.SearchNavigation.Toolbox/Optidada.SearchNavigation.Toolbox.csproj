@@ -11,7 +11,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Optidada.SearchNavigation.Toolbox</RootNamespace>
     <AssemblyName>Optidada.SearchNavigation.Toolbox</AssemblyName>
-    <Version>3.0.0-beta.4</Version>
+    <Version>3.0.0-beta.5</Version>
 
     <PackageId>Optidada.SearchNavigation.Toolbox</PackageId>
     <Authors>Daniel Dahlin</Authors>
@@ -58,6 +58,7 @@
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <Reference Include="System.Web" />
     <Compile Remove="SearchProviders\Cms12\**" />
+    <Compile Remove="Settings\Cms12\**" />
   </ItemGroup>
 
   <!-- .NET 8 / CMS 12 -->
@@ -65,6 +66,7 @@
     <PackageReference Include="EPiServer.Find.Cms" Version="17.1.0" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <Compile Remove="SearchProviders\Cms11\**" />
+    <Compile Remove="Settings\Cms11\**" />
   </ItemGroup>
 
 </Project>

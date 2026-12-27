@@ -220,6 +220,18 @@ namespace Optidada.SearchNavigation.Toolbox.IntegrationTests
 
         [SkippableTheory]
         [MemberData(nameof(Sites))]
+        public async Task Color_in_the_query_combines_with_synonyms(string site)
+        {
+            var phones = await Search(site, Q("black mobile phone"));
+            var laptops = await Search(site, Q("black laptop"));
+
+            Assert.Equal(new[] { "Contoso Smartphone X", "Litware Rugged Mobile Phone", "Northwind Mobile Phone Classic" }, phones.Hits.Select(h => h.Name).OrderBy(n => n));
+            Assert.NotEmpty(laptops.Hits);
+            Assert.All(laptops.Hits, h => Assert.Equal("Black Laptops", h.Color + " " + h.Category));
+        }
+
+        [SkippableTheory]
+        [MemberData(nameof(Sites))]
         public async Task Swedish_characters_work(string site)
         {
             var result = await Search(site, Q("hörlurar") + "&lang=sv");

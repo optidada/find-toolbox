@@ -30,20 +30,20 @@ namespace Optidada.SearchNavigation.Toolbox.UnitTests
 
     public static class TestSearch
     {
-        private static readonly Lazy<IClient> _client = new Lazy<IClient>(CreateClient);
+        private static readonly Lazy<IClient> _client = new Lazy<IClient>(() => CreateClient("http://localhost:65535/"));
 
         /// <summary>An offline client: it is only used to build requests, never to send them.</summary>
         public static IClient Client => _client.Value;
 
-        private static IClient CreateClient()
+        public static IClient CreateClient(string serviceUrl)
         {
 #if NETFRAMEWORK
-            return new Client("http://localhost:65535/", "unit-tests");
+            return new Client(serviceUrl, "unit_tests");
 #else
             var options = Microsoft.Extensions.Options.Options.Create(new FindOptions
             {
-                ServiceUrl = "http://localhost:65535/",
-                DefaultIndex = "unit-tests"
+                ServiceUrl = serviceUrl,
+                DefaultIndex = "unit_tests"
             });
             var cache = new EPiServer.Find.Connection.RuntimeCacheAdapter(new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()));
             var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection();

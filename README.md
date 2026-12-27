@@ -271,8 +271,7 @@ Sets the request timeout, in **milliseconds**:
 .SetTimeout(10000) // 10 seconds
 ```
 
-- **CMS 11 / Find 13:** provided by the toolbox (`ITypeSearch`, `ISearch`; an `IMultiSearch` overload exists but is
-  not covered by the tests yet).
+- **CMS 11 / Find 13:** provided by the toolbox, for single searches and `MultiSearch`.
 - **CMS 12 / Find 17:** Find has its own `SetTimeout`, so the toolbox does not add one (two would make every call
   ambiguous). The same code compiles against both.
 
@@ -367,6 +366,25 @@ var result = _client.Search<ArticlePage>()
 .UsingRelevanceImproved(x => x.SearchTitle)
 ```
 
+**MultiSearch**
+
+Every extension works on each search inside `MultiSearch()` and `MultiUnifiedSearch()`, typed or unified:
+
+```csharp
+var results = _client.MultiUnifiedSearch()
+    .UnifiedSearch(Language.English, s => s.For(query)
+        .MinimumShouldMatch("2<-25%")
+        .UsingSynonymsImproved()
+        .UsingRelevanceImproved(x => x.SearchTitle)
+        .FuzzyMatch(x => x.SearchTitle))
+    .UnifiedSearch(Language.English, s => s.For(otherQuery).UsingSynonymsImproved())
+    .SetTimeout(10000)      // on the multi search, not inside the searches
+    .GetResult();           // CMS 12: await ... .GetResultAsync()
+```
+
+A multi search is one request, so set the timeout on the multi search itself: Find ignores `SetTimeout()` on the searches
+inside it.
+
 **Testing synonyms you just added in the Find UI**
 
 ```csharp
@@ -388,6 +406,11 @@ var result = _client.Search<ArticlePage>()
 ## Configuration (limits and boosts)
 
 Everything is configurable through `ToolboxOptions`. Defaults are safe for most sites.
+
+**In the CMS admin** (administrators only): CMS 12: Settings > Tools > Search & Navigation Toolbox. CMS 11: Admin > Admin >
+Tools > Search & Navigation Toolbox. Changes apply immediately, on all servers if CMS events are set up between them. Only
+values that differ from the code or package defaults are saved (in the CMS database), and saved values win over code. The database is read at startup and after a save, never
+during a search.
 
 **CMS 12** (`Startup.ConfigureServices`):
 
@@ -450,7 +473,7 @@ public class FindToolboxConfiguration : IConfigurableModule
 | `SynonymLoadAttempts` / `SynonymRetryDelay` | 3 / 200 ms | Retries (with backoff) per batch |
 | **Edit UI search providers** | | |
 | `SearchProviderMinimumShouldMatch` | `"1"` | |
-| `SearchProviderMaxResults` | 20 | |
+| `SearchProviderMaxResults` | 20 | Hits per provider. The CMS itself shows at most 25 per provider in searches that combine several providers |
 | `SearchProviderCacheDuration` | off | Results cache; off so editors find new content immediately |
 
 Use your own synonym source by registering an `ISynonymProvider` (the default is `FindSynonymProvider`, which reads the
@@ -498,11 +521,11 @@ that from two words. `MaxBoostedQueryLength` (150) keeps the toolbox's queries w
 
 ## CMS edit UI search providers
 
-Three search providers bring all of the above to the CMS edit UI: **Find Toolbox - Pages**, **Find Toolbox - Media**
-and **Find Toolbox - Blocks**.
+Three search providers bring all of the above to the CMS edit UI: **Search & Navigation Toolbox - Pages**,
+**- Media** and **- Blocks**.
 
 1. Open the search provider settings in CMS admin (CMS 11: Admin → Config → Search providers).
-2. Enable the three Find Toolbox providers and drag them to the top.
+2. Enable the three toolbox providers and drag them to the top.
 3. Disable Find's pages, blocks and files providers.
 
 They search the name (boost 10), all text (1) and the content type name (0.5); a numeric query also matches the
@@ -613,6 +636,17 @@ below the results, the extension chain used, hit scores, the query sent to Find,
 extensions off (`?q=...&msm=100%25&synonyms=false&relevance=false&fuzzy=false&wildcard=false`).
 On a fresh index, `POST /toolbox-test/index-site` indexes the Alloy demo content. On first start the sites ask you
 to register an administrator.
+
+**Search demo page type.** Both sites have a "Search demo" page type: product search with facets, sorting and paging.
+Seeding (`POST /toolbox-test/seed`) adds the demo products and synonyms and creates the page `/en/search-demo/`; editors can
+also create their own below the start page. The page's **Search settings** tab turns each toolbox extension on or off and sets
+the product root and page size. Its demo panel compares the search with and without the toolbox and shows the code and query used.
+Start from these files for your own search page (in `sites/Shared/ToolboxTestHarness/`):
+
+- `SearchDemo/SearchDemoPage.cs`: the page type and its settings
+- `SearchDemo/SearchDemoService.cs`: page settings + query string to a search
+- `ProductDemo/ProductSearchService.cs`: the Find query, facets, sorting and paging
+- `Views/SearchDemoPage/Index.cshtml` in each site: the markup
 
 The test sites expose development-only endpoints that are handy when tuning:
 

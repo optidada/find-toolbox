@@ -3,16 +3,21 @@ using EPiServer.DataAbstraction;
 using EPiServer.DataAnnotations;
 using System.ComponentModel.DataAnnotations;
 #if NETFRAMEWORK
+using AlloyCms11.Models;
 using AlloyContainer = AlloyCms11.Models.Pages.ContainerPage;
+using Site = AlloyCms11.Global;
 #else
+using AlloyCms12.Models;
 using AlloyContainer = AlloyCms12.Models.Pages.ContainerPage;
+using Site = AlloyCms12.Globals;
 #endif
 
 namespace ToolboxTestHarness.ProductDemo
 {
     /// <summary>A product for the Find Toolbox faceted search demo (/product-demo). Seeded by /toolbox-test/seed.</summary>
-    [ContentType(GUID = "4C7E2A61-3B0D-4C69-9E7B-1F2D3A4B5C61", DisplayName = "Find Toolbox demo product", Description = "Demo product for the Find Toolbox product search.")]
+    [ContentType(GUID = "4C7E2A61-3B0D-4C69-9E7B-1F2D3A4B5C61", DisplayName = "Search demo product", Description = "Demo product for the Search demo page.")]
     [AvailableContentTypes(Availability.None, IncludeOn = new[] { typeof(AlloyContainer) })]
+    [SiteImageUrl(Site.StaticGraphicsFolderPath + "page-type-thumbnail-product.png")]
     public class DemoProductPage : PageData
     {
         /// <summary>Not "Category": that would hide PageData.Category (the CMS category list).</summary>

@@ -93,9 +93,8 @@ namespace ToolboxTestHarness.ProductDemo
 
             if (!anySelected)
             {
-                var search = WithTermsFacets(baseSearch)
-                    .Take(40)
-                    .Select(x => new ProductHit { Name = x.Name, Category = x.ProductCategory, Brand = x.Brand, Color = x.Color, Price = x.Price });
+                var search = SortAndPage(WithTermsFacets(baseSearch), request)
+                    .Select(x => new ProductHit { Name = x.Name, Category = x.ProductCategory, Brand = x.Brand, Color = x.Color, Price = x.Price, Description = x.Description });
                 var response = await GetResultAsync(Cache(search, request, TimeSpan.FromSeconds(30)));
                 requests++;
 
@@ -132,9 +131,8 @@ namespace ToolboxTestHarness.ProductDemo
                     }
                 }
 
-                var hitsSearch = search
-                    .Take(40)
-                    .Select(x => new ProductHit { Name = x.Name, Category = x.ProductCategory, Brand = x.Brand, Color = x.Color, Price = x.Price });
+                var hitsSearch = SortAndPage(search, request)
+                    .Select(x => new ProductHit { Name = x.Name, Category = x.ProductCategory, Brand = x.Brand, Color = x.Color, Price = x.Price, Description = x.Description });
                 var response = await GetResultAsync(Cache(hitsSearch, request, TimeSpan.FromSeconds(30)));
                 requests++;
 
@@ -158,6 +156,20 @@ namespace ToolboxTestHarness.ProductDemo
             result.MainQuery = (string)main?["query"];
             result.MinimumShouldMatchSent = (string)main?["minimum_should_match"];
             return result;
+        }
+
+        private static ITypeSearch<DemoProductPage> SortAndPage(ITypeSearch<DemoProductPage> search, ProductSearchRequest request)
+        {
+            switch (request.Sort)
+            {
+                case "price-asc": search = search.OrderBy(x => x.Price); break;
+                case "price-desc": search = search.OrderByDescending(x => x.Price); break;
+                case "name": search = search.OrderBy(x => x.Name); break;
+            }
+
+            var size = Math.Max(1, Math.Min(100, request.PageSize));
+            var page = Math.Max(1, Math.Min(100, request.P));
+            return search.Skip((page - 1) * size).Take(size);
         }
 
         private ITypeSearch<DemoProductPage> WithTermsFacets(ITypeSearch<DemoProductPage> search)
@@ -254,9 +266,10 @@ namespace ToolboxTestHarness.ProductDemo
                     .InField(x => x.Name, 5)
                     .InField(x => x.ProductCategory, 2)
                     .InField(x => x.Brand, 2)
+                    .InField(x => x.Color, 2)
                     .InField(x => x.Description);
                 chain.Add($"    .For(\"{request.Q}\")");
-                chain.Add("    .InField(x => x.Name, 5).InField(x => x.ProductCategory, 2).InField(x => x.Brand, 2).InField(x => x.Description)");
+                chain.Add("    .InField(x => x.Name, 5).InField(x => x.ProductCategory, 2).InField(x => x.Brand, 2).InField(x => x.Color, 2).InField(x => x.Description)");
 
                 if (request.Engine == "find" || request.Engine == "find-and")
                 {

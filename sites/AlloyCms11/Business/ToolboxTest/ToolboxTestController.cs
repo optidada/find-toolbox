@@ -49,7 +49,7 @@ namespace AlloyCms11.Business.ToolboxTest
 
         /// <param name="area">pages | media | blocks</param>
         [HttpGet]
-        public ActionResult Provider(string area, string q)
+        public ActionResult Provider(string area, string q, bool editUi = false, bool excludeDeleted = true)
         {
             if (!Request.IsLocal)
             {
@@ -64,7 +64,7 @@ namespace AlloyCms11.Business.ToolboxTest
                 default: provider = ServiceLocator.Current.GetInstance<ToolboxPageSearchProvider>(); break;
             }
 
-            return JsonContent(Service.SearchWithProvider(provider, q));
+            return JsonContent(editUi ? Service.SearchLikeEditUi(provider, q, excludeDeleted) : Service.SearchWithProvider(provider, q));
         }
 
         private ActionResult JsonContent(object value) => Content(JsonConvert.SerializeObject(value, new JsonSerializerSettings

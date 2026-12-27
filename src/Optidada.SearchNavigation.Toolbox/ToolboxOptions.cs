@@ -131,7 +131,7 @@ namespace Optidada.SearchNavigation.Toolbox
         /// </summary>
         public int FuzzyPrefixLength { get; set; } = 1;
 
-        // ---- CMS UI search providers (Find Toolbox - Pages / Media / Blocks)
+        // ---- CMS UI search providers (Search & Navigation Toolbox - Pages / Media / Blocks)
 
         /// <summary>MinimumShouldMatch used by the CMS UI search providers. Null or empty = not used (default operator OR).</summary>
         public string SearchProviderMinimumShouldMatch { get; set; } = "1";
@@ -142,7 +142,7 @@ namespace Optidada.SearchNavigation.Toolbox
         /// </summary>
         public TimeSpan SearchProviderCacheDuration { get; set; } = TimeSpan.Zero;
 
-        /// <summary>Max hits returned by the CMS UI search providers.</summary>
+        /// <summary>How many hits each CMS UI search provider returns. A caller that asks for fewer (other than the CMS default of 10) gets fewer.</summary>
         public int SearchProviderMaxResults { get; set; } = 20;
 
         private static ToolboxOptions? _override;

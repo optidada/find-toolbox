@@ -41,7 +41,7 @@ namespace Optidada.SearchNavigation.Toolbox.SearchProviders
         public override string Area => FindContentSearchProviderConstants.PageArea;
 
         /// <inheritdoc />
-        public override string Category => "Find Toolbox - Pages";
+        public override string Category => "Search & Navigation Toolbox - Pages";
 
         /// <summary>Created by the CMS (dependency injection).</summary>
         public ToolboxPageSearchProvider(LocalizationService localizationService,

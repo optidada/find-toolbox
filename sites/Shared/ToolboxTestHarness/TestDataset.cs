@@ -96,6 +96,8 @@ namespace ToolboxTestHarness
         public bool InFields { get; set; }
         /// <summary>Use UnifiedSearch + SearchTitle (as in the README) instead of a typed Search&lt;ArticlePage&gt;.</summary>
         public bool Unified { get; set; }
+        /// <summary>Send it through client.MultiSearch() as the second search, after one for something else.</summary>
+        public bool Multi { get; set; }
         // Optional per-request ToolboxOptions boost overrides (for tuning; test sites only)
         public double? SynonymBoost { get; set; }
         public double? SynonymVariationBoostFactor { get; set; }

@@ -157,6 +157,12 @@ namespace ToolboxTestHarness.ProductDemo
         /// <summary>relevance (default) | price-asc | price-desc | name</summary>
         public string Sort { get; set; } = "relevance";
 
+        /// <summary>
+        /// Hits fetched per query. A query with no more hits than this needs one Find request, however it is narrowed,
+        /// sorted or paged afterwards. The tests lower it to run the other path.
+        /// </summary>
+        public int WindowSize { get; set; } = 100;
+
         /// <summary>Page number, from 1.</summary>
         public int P { get; set; } = 1;
         public int PageSize { get; set; } = 40;

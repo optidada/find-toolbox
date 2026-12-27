@@ -75,88 +75,187 @@ namespace ToolboxTestHarness.ProductDemo
         }
 
         /// <summary>
-        /// One Find request per search (plus a cached facet value list when facets are selected):
-        /// - nothing selected: hits + terms/range facets in one request, counts are exact;
-        /// - facets selected: hits are narrowed with FilterHits (post filter, does not affect facets) and every facet
-        ///   value is counted with a FilterFacet of "the other facets' selections AND this value", all in one request.
-        ///   Which values a facet has comes from the terms facets of the query alone, cached for a minute.
+        /// As few Find requests as possible:
+        /// 1. The query without facet selections: its first <see cref="ProductSearchRequest.WindowSize"/> hits and all facet counts, cached.
+        /// 2. When that is every hit there is, selecting facets, sorting and paging only narrow or reorder hits we already
+        ///    have: done here, without Find.
+        /// 3. Otherwise the hits, and the counts of each facet with a selection (with the filters of the OTHER facets), are
+        ///    fetched in one MultiSearch. Find caches its searches separately and only sends those that are not cached.
         /// </summary>
         public async Task<ProductSearchResult> SearchAsync(ProductSearchRequest request, params ContentReference[] containers)
+            => (await SearchAndCompareAsync(request, new string[0], 0, containers)).Result;
+
+        /// <summary>
+        /// <see cref="SearchAsync"/>, and the total and the first hits of the same search with other engines, in the same Find requests.
+        /// </summary>
+        public async Task<(ProductSearchResult Result, Dictionary<string, ProductSearchResult> Comparison)> SearchAndCompareAsync(
+            ProductSearchRequest request, IReadOnlyCollection<string> engines, int compareHits, params ContentReference[] containers)
         {
             var containerId = containers.Select(c => c.ID.ToString(CultureInfo.InvariantCulture)).ToList();
             var chain = new List<string>();
-            var baseSearch = BaseSearch(request, containerId, chain);
-            var anySelected = request.Category.Count + request.Brand.Count + request.Color.Count + request.Price.Count > 0;
-            var requests = 0;
+            var allEngines = engines.Concat(new[] { request.Engine }).Distinct().ToList();
+            var baseSearches = allEngines.ToDictionary(e => e, e => BaseSearch(request, e, containerId, e == request.Engine ? chain : new List<string>()));
+            var allSelected = SelectedFilter(request, except: null);
+            var selected = FacetNames.Where(f => Selected(request, f).Count > 0).ToList();
+            var skip = (Math.Max(1, Math.Min(100, request.P)) - 1) * PageSize(request);
 
-            var result = new ProductSearchResult { Request = request, ToolboxChain = string.Join(Environment.NewLine, chain) };
+            var windowSize = Math.Max(1, Math.Min(1000, request.WindowSize));
 
-            if (!anySelected)
+            // 1. The first hits of every engine, without facet selections
+            var first = new SearchBatch(_client);
+            var windowSearches = allEngines.ToDictionary(e => e, e => Project(WithFacets(baseSearches[e], e == request.Engine ? FacetNames : new string[0]).Take(windowSize)));
+            var windowIndexes = allEngines.ToDictionary(e => e, e => first.Add(Cache(windowSearches[e], request)));
+            var firstResponses = await first.GetResultsAsync();
+            var windows = allEngines.ToDictionary(e => e, e => firstResponses[windowIndexes[e]]);
+
+            var window = windows[request.Engine];
+            var windowHits = Hits(window);
+            bool Complete(string engine) => windows[engine].TotalMatching <= windowSize;
+            var countsInMemory = selected.Count == 0 || Complete(request.Engine);
+            var hitsInMemory = Complete(request.Engine)
+                               || (selected.Count == 0 && request.Sort == "relevance" && skip + PageSize(request) <= windowSize);
+
+            // 3. What the first hits cannot answer
+            var second = new SearchBatch(_client);
+            int? hitsIndex = null;
+            var countIndexes = new Dictionary<string, int>();
+            if (!hitsInMemory || !countsInMemory)
             {
-                var search = SortAndPage(WithTermsFacets(baseSearch), request)
-                    .Select(x => new ProductHit { Name = x.Name, Category = x.ProductCategory, Brand = x.Brand, Color = x.Color, Price = x.Price, Description = x.Description });
-                var response = await GetResultAsync(Cache(search, request, TimeSpan.FromSeconds(30)));
-                requests++;
+                // Facets without a selection have the same filters as the hits: counted in the same search
+                hitsIndex = second.Add(Cache(Project(SortAndPage(WithFacets(Filtered(baseSearches[request.Engine], allSelected), countsInMemory ? new string[0] : FacetNames.Except(selected)), request)), request));
+            }
+            if (!countsInMemory && selected.Count > 1)
+            {
+                // With one selected facet, that facet's counts are the counts without selections
+                foreach (var facet in selected)
+                {
+                    countIndexes[facet] = second.Add(Cache(Project(WithFacets(Filtered(baseSearches[request.Engine], SelectedFilter(request, except: facet)), new[] { facet }).Take(0)), request));
+                }
+            }
+            var compareIndexes = engines.Where(e => selected.Count > 0 && !Complete(e))
+                .ToDictionary(e => e, e => second.Add(Cache(Project(Filtered(baseSearches[e], allSelected).Take(compareHits)), request)));
+            var responses = second.Count == 0 ? new List<SearchResults<ProductHit>>() : await second.GetResultsAsync();
 
-                result.Total = response.TotalMatching;
-                result.Hits = Hits(response);
-                result.Facets = FacetsFromTerms(response);
-                result.FacetTotals = result.Facets;
-                result.QueryJson = QueryJson(search);
+            var result = new ProductSearchResult { Request = request, FacetTotals = Counts(window), QueryJson = QueryJson(windowSearches[request.Engine]) };
+            if (hitsIndex != null)
+            {
+                result.Total = responses[hitsIndex.Value].TotalMatching;
+                result.Hits = Hits(responses[hitsIndex.Value]);
             }
             else
             {
-                // Facet values for the query, independent of the selections: cacheable
-                var valuesSearch = WithTermsFacets(baseSearch).Take(0).Select(x => x.Name);
-                var values = FacetsFromTerms(await GetResultAsync(Cache(valuesSearch, request, TimeSpan.FromMinutes(1))));
-                requests++;
-
-                // The counts without any selections: shown as "of N" next to the narrowed counts
-                result.FacetTotals = values.ToDictionary(f => f.Key, f => new Dictionary<string, int>(f.Value));
-
-                // Selected values must always be listed, also when they have no hits for this query
-                AddSelected(values, "category", request.Category);
-                AddSelected(values, "brand", request.Brand);
-                AddSelected(values, "color", request.Color);
-
-                var search = baseSearch.FilterHits(SelectedFilter(request, except: null));
-                var facetNames = new Dictionary<string, (string Facet, string Value)>();
-                foreach (var facet in values)
-                {
-                    foreach (var value in facet.Value.Keys)
-                    {
-                        var name = "f" + facetNames.Count;
-                        facetNames[name] = (facet.Key, value);
-                        search = search.FilterFacet(name, new AndFilter(new[] { SelectedFilter(request, except: facet.Key), ValueFilter(facet.Key, value) }.Where(f => f != null).ToArray()));
-                    }
-                }
-
-                var hitsSearch = SortAndPage(search, request)
-                    .Select(x => new ProductHit { Name = x.Name, Category = x.ProductCategory, Brand = x.Brand, Color = x.Color, Price = x.Price, Description = x.Description });
-                var response = await GetResultAsync(Cache(hitsSearch, request, TimeSpan.FromSeconds(30)));
-                requests++;
-
-                result.Total = response.TotalMatching;
-                result.Hits = Hits(response);
-                result.QueryJson = QueryJson(hitsSearch);
-                foreach (var facet in values)
-                {
-                    result.Facets[facet.Key] = facet.Value.Keys.ToDictionary(v => v, v => 0);
-                }
-                foreach (var named in facetNames)
-                {
-                    result.Facets[named.Value.Facet][named.Value.Value] = response.FilterFacet(named.Key)?.Count ?? 0;
-                }
+                var matching = windowHits.Where(h => MatchesSelection(h, request, except: null)).ToList();
+                result.Total = selected.Count == 0 ? window.TotalMatching : matching.Count;
+                result.Hits = Sorted(matching, request.Sort).Skip(skip).Take(PageSize(request)).ToList();
             }
 
-            result.ToolboxChain += Environment.NewLine + "// Find requests for this page: " + requests + (request.NoCache ? "" : " (or fewer: cached)");
+            foreach (var facet in FacetNames)
+            {
+                Dictionary<string, int> current;
+                if (selected.Count == 0 || (!countsInMemory && selected.Count == 1 && selected[0] == facet))
+                {
+                    current = result.FacetTotals[facet];
+                }
+                else if (countsInMemory)
+                {
+                    current = windowHits.Where(h => MatchesSelection(h, request, except: facet))
+                        .GroupBy(h => FacetValue(h, facet)).Where(g => g.Key != null).ToDictionary(g => g.Key, g => g.Count());
+                }
+                else
+                {
+                    current = Counts(responses[countIndexes.TryGetValue(facet, out var index) ? index : hitsIndex.Value])[facet];
+                }
+
+                // Every value of the query stays listed, and so do selected values without hits
+                result.Facets[facet] = result.FacetTotals[facet].Keys.Union(Selected(request, facet))
+                    .ToDictionary(v => v, v => current.TryGetValue(v, out var count) ? count : 0);
+            }
+
+            chain.Add("// Find: " + Describe(first) + ", cached"
+                      + (second.Count > 0 ? "; then " + Describe(second) + ", cached" : selected.Count > 0 || request.Sort != "relevance" || skip > 0 ? "; facets, sorting and paging done on its hits" : ""));
+            result.ToolboxChain = string.Join(Environment.NewLine, chain);
 
             // The main query as sent (first query_string), to show what MinimumShouldMatch counts
             var main = string.IsNullOrEmpty(result.QueryJson) ? null : JObject.Parse(result.QueryJson).SelectTokens("$..query_string").FirstOrDefault();
             result.MainQuery = (string)main?["query"];
             result.MinimumShouldMatchSent = (string)main?["minimum_should_match"];
-            return result;
+
+            return (result, engines.ToDictionary(e => e, e =>
+            {
+                if (compareIndexes.TryGetValue(e, out var index))
+                {
+                    return new ProductSearchResult { Request = request, Total = responses[index].TotalMatching, Hits = Hits(responses[index]) };
+                }
+
+                var matching = Hits(windows[e]).Where(h => MatchesSelection(h, request, except: null)).ToList();
+                return new ProductSearchResult { Request = request, Total = selected.Count == 0 ? windows[e].TotalMatching : matching.Count, Hits = matching.Take(compareHits).ToList() };
+            }));
         }
+
+        private static readonly string[] FacetNames = { "category", "brand", "color", "price" };
+
+        private static string Describe(SearchBatch batch) => batch.Count == 1 ? "1 search" : "1 MultiSearch with " + batch.Count + " searches";
+
+        private static int PageSize(ProductSearchRequest request) => Math.Max(1, Math.Min(100, request.PageSize));
+
+        private static string FacetValue(ProductHit hit, string facet)
+            => facet == "category" ? hit.Category : facet == "brand" ? hit.Brand : facet == "color" ? hit.Color
+             : ProductDataset.PriceRanges.Where(r => (r.From == null || hit.Price >= r.From) && (r.To == null || hit.Price < r.To)).Select(r => r.Key).FirstOrDefault();
+
+        /// <summary>The same as <see cref="SelectedFilter"/>, for a hit that is already fetched.</summary>
+        private static bool MatchesSelection(ProductHit hit, ProductSearchRequest request, string except)
+            => FacetNames.Where(f => f != except && Selected(request, f).Count > 0).All(f => Selected(request, f).Contains(FacetValue(hit, f)));
+
+        /// <summary>The same as <see cref="SortAndPage"/>; hits come in relevance order and OrderBy keeps that order for ties.</summary>
+        private static IEnumerable<ProductHit> Sorted(IEnumerable<ProductHit> hits, string sort)
+            => sort == "price-asc" ? hits.OrderBy(h => h.Price)
+             : sort == "price-desc" ? hits.OrderByDescending(h => h.Price)
+             : sort == "name" ? hits.OrderBy(h => h.Name, StringComparer.OrdinalIgnoreCase)
+             : hits;
+
+        /// <summary>Collects searches and sends them together: one as a normal search, several as a MultiSearch.</summary>
+        private sealed class SearchBatch
+        {
+            private readonly IClient _client;
+            private readonly List<ISearch<ProductHit>> _searches = new List<ISearch<ProductHit>>();
+
+            public SearchBatch(IClient client) => _client = client;
+
+            public int Count => _searches.Count;
+
+            /// <summary>Returns the index of the search's result.</summary>
+            public int Add(ISearch<ProductHit> search)
+            {
+                _searches.Add(search);
+                return _searches.Count - 1;
+            }
+
+            public async Task<List<SearchResults<ProductHit>>> GetResultsAsync()
+            {
+                if (_searches.Count == 1)
+                {
+                    return new List<SearchResults<ProductHit>> { await GetResultAsync(_searches[0]) };
+                }
+
+                var multiSearch = _client.MultiSearch<ProductHit>();
+                foreach (var search in _searches)
+                {
+                    multiSearch.Searches.Add(search);
+                }
+
+#if NETFRAMEWORK
+                return multiSearch.GetResult().ToList();
+#else
+                return (await multiSearch.GetResultAsync()).ToList();
+#endif
+            }
+        }
+
+        private static ISearch<ProductHit> Project(ITypeSearch<DemoProductPage> search)
+            => search.Select(x => new ProductHit { Name = x.Name, Category = x.ProductCategory, Brand = x.Brand, Color = x.Color, Price = x.Price, Description = x.Description });
+
+        private static ITypeSearch<DemoProductPage> Filtered(ITypeSearch<DemoProductPage> search, Filter filter)
+            => filter == null ? search : search.Filter(filter);
 
         private static ITypeSearch<DemoProductPage> SortAndPage(ITypeSearch<DemoProductPage> search, ProductSearchRequest request)
         {
@@ -167,36 +266,38 @@ namespace ToolboxTestHarness.ProductDemo
                 case "name": search = search.OrderBy(x => x.Name); break;
             }
 
-            var size = Math.Max(1, Math.Min(100, request.PageSize));
+            var size = PageSize(request);
             var page = Math.Max(1, Math.Min(100, request.P));
             return search.Skip((page - 1) * size).Take(size);
         }
 
-        private ITypeSearch<DemoProductPage> WithTermsFacets(ITypeSearch<DemoProductPage> search)
-            => search
-                .TermsFacetFor(x => x.ProductCategory, f => f.Size = 20)
-                .TermsFacetFor(x => x.Brand, f => f.Size = 20)
-                .TermsFacetFor(x => x.Color, f => f.Size = 20)
-                .RangeFacetFor(x => x.Price, ProductDataset.PriceRanges.Select(r => new NumericRange(r.From, r.To)).ToArray());
+        private static ITypeSearch<DemoProductPage> WithFacets(ITypeSearch<DemoProductPage> search, IEnumerable<string> facets)
+        {
+            foreach (var facet in facets)
+            {
+                switch (facet)
+                {
+                    case "category": search = search.TermsFacetFor(x => x.ProductCategory, f => f.Size = 20); break;
+                    case "brand": search = search.TermsFacetFor(x => x.Brand, f => f.Size = 20); break;
+                    case "color": search = search.TermsFacetFor(x => x.Color, f => f.Size = 20); break;
+                    default: search = search.RangeFacetFor(x => x.Price, ProductDataset.PriceRanges.Select(r => new NumericRange(r.From, r.To)).ToArray()); break;
+                }
+            }
+
+            return search;
+        }
 
         /// <summary>Identical searches are served from the cache unless the caller needs fresh results (tests).</summary>
-        private static ISearch<T> Cache<T>(ISearch<T> search, ProductSearchRequest request, TimeSpan duration)
-            => request.NoCache ? search : search.StaticallyCacheFor(duration);
+        private static ISearch<T> Cache<T>(ISearch<T> search, ProductSearchRequest request)
+            => request.NoCache ? search : search.StaticallyCacheFor(TimeSpan.FromMinutes(1));
 
         private static List<ProductHit> Hits(SearchResults<ProductHit> response)
             => response.Hits.Select(h => { h.Document.Score = h.Score ?? 0; return h.Document; }).ToList();
 
-        private static void AddSelected(Dictionary<string, Dictionary<string, int>> facets, string facet, IEnumerable<string> selected)
+        /// <summary>The facet counts in a response; facets that were not asked for are empty.</summary>
+        private static Dictionary<string, Dictionary<string, int>> Counts(SearchResults<ProductHit> response)
         {
-            foreach (var value in selected.Where(v => !facets[facet].ContainsKey(v)))
-            {
-                facets[facet][value] = 0;
-            }
-        }
-
-        private static Dictionary<string, Dictionary<string, int>> FacetsFromTerms<T>(SearchResults<T> response)
-        {
-            var terms = response.Facets.OfType<TermsFacet>().ToList();
+            var terms = (response.Facets ?? Enumerable.Empty<Facet>()).OfType<TermsFacet>().ToList();
             Dictionary<string, int> Terms(string field) => terms
                 .Where(t => t.Name.StartsWith(field, StringComparison.OrdinalIgnoreCase))
                 .SelectMany(t => t.Terms)
@@ -215,9 +316,9 @@ namespace ToolboxTestHarness.ProductDemo
         private Filter SelectedFilter(ProductSearchRequest request, string except)
         {
             var filters = new List<Filter>();
-            foreach (var facet in new[] { "category", "brand", "color", "price" }.Where(f => f != except))
+            foreach (var facet in FacetNames.Where(f => f != except))
             {
-                var selected = facet == "category" ? request.Category : facet == "brand" ? request.Brand : facet == "color" ? request.Color : request.Price;
+                var selected = Selected(request, facet);
                 if (selected.Count > 0)
                 {
                     filters.Add(new OrFilter(selected.Select(v => ValueFilter(facet, v)).ToArray()));
@@ -226,6 +327,9 @@ namespace ToolboxTestHarness.ProductDemo
 
             return filters.Count == 0 ? null : filters.Count == 1 ? filters[0] : new AndFilter(filters.ToArray());
         }
+
+        private static List<string> Selected(ProductSearchRequest request, string facet)
+            => facet == "category" ? request.Category : facet == "brand" ? request.Brand : facet == "color" ? request.Color : request.Price;
 
         private Filter ValueFilter(string facet, string value)
         {
@@ -250,7 +354,7 @@ namespace ToolboxTestHarness.ProductDemo
 #endif
 
         /// <summary>The query (with the toolbox) and the container filter, without facet filters.</summary>
-        private ITypeSearch<DemoProductPage> BaseSearch(ProductSearchRequest request, List<string> containerId, List<string> chain)
+        private ITypeSearch<DemoProductPage> BaseSearch(ProductSearchRequest request, string engine, List<string> containerId, List<string> chain)
         {
             var language = request.Lang == "sv" ? EPiServer.Find.Language.Swedish
                          : request.Lang == "none" ? EPiServer.Find.Language.None
@@ -271,10 +375,10 @@ namespace ToolboxTestHarness.ProductDemo
                 chain.Add($"    .For(\"{request.Q}\")");
                 chain.Add("    .InField(x => x.Name, 5).InField(x => x.ProductCategory, 2).InField(x => x.Brand, 2).InField(x => x.Color, 2).InField(x => x.Description)");
 
-                if (request.Engine == "find" || request.Engine == "find-and")
+                if (engine == "find" || engine == "find-and")
                 {
                     // Plain Find for comparison: same fields, built-in synonyms, default operator OR or AND
-                    if (request.Engine == "find-and")
+                    if (engine == "find-and")
                     {
                         queried = queried.WithAndAsDefaultOperator();
                         chain.Add("    .WithAndAsDefaultOperator()");
@@ -328,7 +432,7 @@ namespace ToolboxTestHarness.ProductDemo
 
         private static Dictionary<string, int> Ranges(IHasFacetResults result)
         {
-            var facet = result.Facets.OfType<NumericRangeFacet>().FirstOrDefault();
+            var facet = result.Facets?.OfType<NumericRangeFacet>().FirstOrDefault();
             var counts = new Dictionary<string, int>();
             foreach (var range in ProductDataset.PriceRanges)
             {

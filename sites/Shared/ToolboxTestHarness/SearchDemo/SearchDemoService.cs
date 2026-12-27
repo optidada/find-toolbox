@@ -23,6 +23,7 @@ namespace ToolboxTestHarness.SearchDemo
     public class SearchDemoService
     {
         public const string PageName = "Search demo";
+        private static readonly string[] ComparedEngines = { "toolbox", "find", "find-and" };
 
         private readonly IContentRepository _contentRepository;
         private readonly ProductSearchService _products;
@@ -57,11 +58,18 @@ namespace ToolboxTestHarness.SearchDemo
                 return new SearchDemoViewModel(page, query, request, new ProductSearchResult { Request = request }) { NeedsSeed = true };
             }
 
-            var model = new SearchDemoViewModel(page, query, request, await _products.SearchAsync(request, root));
-            if (page.ShowDemoPanel && !string.IsNullOrWhiteSpace(request.Q))
+            // The comparison is sent together with the page's own search
+            var compare = page.ShowDemoPanel && !string.IsNullOrWhiteSpace(request.Q);
+            var (result, comparison) = await _products.SearchAndCompareAsync(request, compare ? ComparedEngines : new string[0], 3, root);
+            var model = new SearchDemoViewModel(page, query, request, result);
+            model.Comparison = comparison.Select(c => new DemoComparison
             {
-                model.Comparison = await CompareAsync(model, root);
-            }
+                Label = c.Key == "toolbox" ? "With the toolbox" : c.Key == "find" ? "Without it (any word)" : "Without it (all words)",
+                Url = model.EngineUrl(c.Key),
+                Selected = c.Key == request.Engine,
+                Total = c.Value.Total,
+                TopHits = c.Value.Hits.Select(h => h.Name).ToList(),
+            }).ToList();
 
             return model;
         }
@@ -104,33 +112,6 @@ namespace ToolboxTestHarness.SearchDemo
             var name = language == "sv" ? ProductDataset.SwedishContainerName : ProductDataset.ContainerName;
             return _contentRepository.GetChildren<AlloyContainer>(ContentReference.StartPage, Culture)
                                      .FirstOrDefault(c => c.Name == name)?.ContentLink;
-        }
-
-        /// <summary>The same search text and facets with each engine: number of hits and the first three.</summary>
-        private async Task<List<DemoComparison>> CompareAsync(SearchDemoViewModel model, ContentReference root)
-        {
-            var comparison = new List<DemoComparison>();
-            foreach (var engine in new[] { "toolbox", "find", "find-and" })
-            {
-                var current = model.Request;
-                var result = await _products.SearchAsync(new ProductSearchRequest
-                {
-                    Q = current.Q, Category = current.Category, Brand = current.Brand, Color = current.Color, Price = current.Price,
-                    Lang = current.Lang, Msm = current.Msm, Synonyms = current.Synonyms, Relevance = current.Relevance,
-                    Fuzzy = current.Fuzzy, Wildcard = current.Wildcard, Engine = engine, PageSize = 3,
-                }, root);
-
-                comparison.Add(new DemoComparison
-                {
-                    Label = engine == "toolbox" ? "With the toolbox" : engine == "find" ? "Without it (any word)" : "Without it (all words)",
-                    Url = model.EngineUrl(engine),
-                    Selected = engine == current.Engine,
-                    Total = result.Total,
-                    TopHits = result.Hits.Select(h => h.Name).ToList(),
-                });
-            }
-
-            return comparison;
         }
     }
 }

@@ -125,7 +125,7 @@
                         <div>
                             <h3>@hit.Name</h3>
                             <p>@hit.Description</p>
-                            <p class="sd-hint">@hit.Category &middot; @hit.Brand &middot; @hit.Color</p>
+                            <p class="sd-hint">@hit.Category &middot; @hit.Brand &middot; @hit.Color@if (Model.CurrentPage.ShowDemoPanel) {<text> &middot; Popularity @hit.Popularity</text>}</p>
                         </div>
                         <div class="sd-price">$@hit.Price.ToString("N0")</div>
                     </div>

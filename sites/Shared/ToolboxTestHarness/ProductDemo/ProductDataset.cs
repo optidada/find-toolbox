@@ -17,9 +17,9 @@ namespace ToolboxTestHarness.ProductDemo
 
         public class Product
         {
-            public Product(string name, string category, string brand, string color, double price, string description)
+            public Product(string name, string category, string brand, string color, double price, int popularity, string description)
             {
-                Name = name; Category = category; Brand = brand; Color = color; Price = price; Description = description;
+                Name = name; Category = category; Brand = brand; Color = color; Price = price; Popularity = popularity; Description = description;
             }
 
             public string Name { get; }
@@ -27,6 +27,8 @@ namespace ToolboxTestHarness.ProductDemo
             public string Brand { get; }
             public string Color { get; }
             public double Price { get; }
+            /// <summary>1 (rarely sold) to 100 (bestseller).</summary>
+            public int Popularity { get; }
             public string Description { get; }
         }
 
@@ -47,54 +49,54 @@ namespace ToolboxTestHarness.ProductDemo
         public static readonly Product[] Products =
         {
             // Laptops: half of them are called "notebook" (synonym laptop <=> notebook)
-            new Product("Contoso UltraBook 14 Laptop", "Laptops", "Contoso", "Silver", 1299, "Thin and light laptop with all day battery."),
-            new Product("Fabrikam Pro Notebook 16", "Laptops", "Fabrikam", "Black", 1899, "Powerful notebook for creators and developers."),
-            new Product("Northwind Air Laptop 13", "Laptops", "Northwind", "Silver", 999, "Fanless laptop, perfect for travel."),
-            new Product("Litware Gaming Laptop 17", "Laptops", "Litware", "Black", 2199, "High refresh rate gaming laptop."),
-            new Product("Tailspin Student Notebook", "Laptops", "Tailspin", "Blue", 449, "Affordable notebook for school work."),
-            new Product("Contoso Business Laptop 15", "Laptops", "Contoso", "Black", 1099, "Secure laptop for the office."),
-            new Product("Fabrikam Convertible Notebook", "Laptops", "Fabrikam", "White", 849, "Touch screen notebook that folds into a tablet."),
-            new Product("Northwind Creator Notebook", "Laptops", "Northwind", "Silver", 1599, "Color accurate display for photo editing."),
+            new Product("Contoso UltraBook 14 Laptop", "Laptops", "Contoso", "Silver", 1299, 62, "Thin and light laptop with all day battery."),
+            new Product("Fabrikam Pro Notebook 16", "Laptops", "Fabrikam", "Black", 1899, 48, "Powerful notebook for creators and developers."),
+            new Product("Northwind Air Laptop 13", "Laptops", "Northwind", "Silver", 999, 71, "Fanless laptop, perfect for travel."),
+            new Product("Litware Gaming Laptop 17", "Laptops", "Litware", "Black", 2199, 35, "High refresh rate gaming laptop."),
+            new Product("Tailspin Student Notebook", "Laptops", "Tailspin", "Blue", 449, 94, "Affordable notebook for school work."),
+            new Product("Contoso Business Laptop 15", "Laptops", "Contoso", "Black", 1099, 55, "Secure laptop for the office."),
+            new Product("Fabrikam Convertible Notebook", "Laptops", "Fabrikam", "White", 849, 40, "Touch screen notebook that folds into a tablet."),
+            new Product("Northwind Creator Notebook", "Laptops", "Northwind", "Silver", 1599, 27, "Color accurate display for photo editing."),
 
             // Phones: "smartphone" and "mobile phone" (synonym mobile phone <=> smartphone)
-            new Product("Contoso Smartphone X", "Phones", "Contoso", "Black", 899, "Flagship smartphone with triple camera."),
-            new Product("Fabrikam Mobile Phone Lite", "Phones", "Fabrikam", "Blue", 249, "Simple mobile phone with great battery life."),
-            new Product("Northwind Smartphone Pro", "Phones", "Northwind", "Silver", 1099, "Pro smartphone with a stunning display."),
-            new Product("Litware Rugged Mobile Phone", "Phones", "Litware", "Black", 399, "Waterproof mobile phone for outdoor work."),
-            new Product("Tailspin Smartphone Mini", "Phones", "Tailspin", "Red", 499, "Compact smartphone that fits any pocket."),
-            new Product("Contoso Smartphone Max", "Phones", "Contoso", "White", 1199, "Big screen smartphone with stylus."),
-            new Product("Fabrikam Flip Phone", "Phones", "Fabrikam", "Red", 129, "Classic flip phone with physical keys."),
-            new Product("Northwind Mobile Phone Classic", "Phones", "Northwind", "Black", 179, "Easy to use mobile phone for seniors."),
+            new Product("Contoso Smartphone X", "Phones", "Contoso", "Black", 899, 88, "Flagship smartphone with triple camera."),
+            new Product("Fabrikam Mobile Phone Lite", "Phones", "Fabrikam", "Blue", 249, 45, "Simple mobile phone with great battery life."),
+            new Product("Northwind Smartphone Pro", "Phones", "Northwind", "Silver", 1099, 66, "Pro smartphone with a stunning display."),
+            new Product("Litware Rugged Mobile Phone", "Phones", "Litware", "Black", 399, 18, "Waterproof mobile phone for outdoor work."),
+            new Product("Tailspin Smartphone Mini", "Phones", "Tailspin", "Red", 499, 73, "Compact smartphone that fits any pocket."),
+            new Product("Contoso Smartphone Max", "Phones", "Contoso", "White", 1199, 52, "Big screen smartphone with stylus."),
+            new Product("Fabrikam Flip Phone", "Phones", "Fabrikam", "Red", 129, 12, "Classic flip phone with physical keys."),
+            new Product("Northwind Mobile Phone Classic", "Phones", "Northwind", "Black", 179, 30, "Easy to use mobile phone for seniors."),
 
             // Headphones: two "earbuds" (synonym earbuds => headphones) and one headset
-            new Product("Contoso Wireless Headphones", "Headphones", "Contoso", "Black", 199, "Comfortable wireless headphones."),
-            new Product("Fabrikam Noise Cancelling Headphones", "Headphones", "Fabrikam", "Silver", 349, "Active noise cancelling headphones for travel."),
-            new Product("Northwind Sport Earbuds", "Headphones", "Northwind", "Blue", 129, "Sweat resistant earbuds for running."),
-            new Product("Litware Studio Headphones", "Headphones", "Litware", "Black", 299, "Studio monitor headphones with flat response."),
-            new Product("Tailspin Kids Headphones", "Headphones", "Tailspin", "Red", 39, "Volume limited headphones for children."),
-            new Product("Contoso True Wireless Earbuds", "Headphones", "Contoso", "White", 179, "Tiny earbuds with charging case."),
-            new Product("Fabrikam Over Ear Headphones", "Headphones", "Fabrikam", "Blue", 149, "Over ear headphones with deep bass."),
-            new Product("Northwind Gaming Headset", "Headphones", "Northwind", "Black", 89, "Gaming headset with boom microphone."),
+            new Product("Contoso Wireless Headphones", "Headphones", "Contoso", "Black", 199, 81, "Comfortable wireless headphones."),
+            new Product("Fabrikam Noise Cancelling Headphones", "Headphones", "Fabrikam", "Silver", 349, 90, "Active noise cancelling headphones for travel."),
+            new Product("Northwind Sport Earbuds", "Headphones", "Northwind", "Blue", 129, 64, "Sweat resistant earbuds for running."),
+            new Product("Litware Studio Headphones", "Headphones", "Litware", "Black", 299, 22, "Studio monitor headphones with flat response."),
+            new Product("Tailspin Kids Headphones", "Headphones", "Tailspin", "Red", 39, 58, "Volume limited headphones for children."),
+            new Product("Contoso True Wireless Earbuds", "Headphones", "Contoso", "White", 179, 76, "Tiny earbuds with charging case."),
+            new Product("Fabrikam Over Ear Headphones", "Headphones", "Fabrikam", "Blue", 149, 37, "Over ear headphones with deep bass."),
+            new Product("Northwind Gaming Headset", "Headphones", "Northwind", "Black", 89, 69, "Gaming headset with boom microphone."),
 
             // TVs: "TV" and "Television" (synonym tv <=> television)
-            new Product("Contoso 55 inch 4K TV", "TVs", "Contoso", "Black", 699, "Bright 4K TV with HDR."),
-            new Product("Fabrikam OLED Television 65", "TVs", "Fabrikam", "Black", 2499, "OLED television with perfect blacks."),
-            new Product("Northwind Smart TV 43", "TVs", "Northwind", "Silver", 399, "Smart TV with streaming apps."),
-            new Product("Litware QLED Television 75", "TVs", "Litware", "Silver", 1799, "Large QLED television for the living room."),
-            new Product("Tailspin Kitchen TV 24", "TVs", "Tailspin", "White", 179, "Small TV for the kitchen."),
-            new Product("Contoso 8K Television 85", "TVs", "Contoso", "Black", 4999, "Huge 8K television."),
-            new Product("Fabrikam Outdoor TV 50", "TVs", "Fabrikam", "Black", 1499, "Weatherproof TV for the patio."),
-            new Product("Northwind Portable TV 32", "TVs", "Northwind", "Red", 249, "Portable TV with built in battery."),
+            new Product("Contoso 55 inch 4K TV", "TVs", "Contoso", "Black", 699, 74, "Bright 4K TV with HDR."),
+            new Product("Fabrikam OLED Television 65", "TVs", "Fabrikam", "Black", 2499, 33, "OLED television with perfect blacks."),
+            new Product("Northwind Smart TV 43", "TVs", "Northwind", "Silver", 399, 85, "Smart TV with streaming apps."),
+            new Product("Litware QLED Television 75", "TVs", "Litware", "Silver", 1799, 26, "Large QLED television for the living room."),
+            new Product("Tailspin Kitchen TV 24", "TVs", "Tailspin", "White", 179, 41, "Small TV for the kitchen."),
+            new Product("Contoso 8K Television 85", "TVs", "Contoso", "Black", 4999, 9, "Huge 8K television."),
+            new Product("Fabrikam Outdoor TV 50", "TVs", "Fabrikam", "Black", 1499, 15, "Weatherproof TV for the patio."),
+            new Product("Northwind Portable TV 32", "TVs", "Northwind", "Red", 249, 29, "Portable TV with built in battery."),
 
             // Cameras
-            new Product("Contoso Mirrorless Camera", "Cameras", "Contoso", "Black", 1299, "Full frame mirrorless camera."),
-            new Product("Fabrikam Action Camera 4K", "Cameras", "Fabrikam", "Black", 299, "Waterproof 4K action camera."),
-            new Product("Northwind Instant Camera", "Cameras", "Northwind", "Blue", 89, "Instant camera that prints photos."),
-            new Product("Litware DSLR Camera", "Cameras", "Litware", "Black", 899, "Classic DSLR camera with optical viewfinder."),
-            new Product("Tailspin Kids Camera", "Cameras", "Tailspin", "Red", 49, "Shockproof camera for kids."),
-            new Product("Contoso Compact Camera", "Cameras", "Contoso", "Silver", 449, "Pocket sized compact camera with zoom."),
-            new Product("Fabrikam Vlogging Camera", "Cameras", "Fabrikam", "White", 699, "Camera with flip screen for vlogging."),
-            new Product("Northwind 360 Camera", "Cameras", "Northwind", "Silver", 399, "360 degree camera for virtual tours."),
+            new Product("Contoso Mirrorless Camera", "Cameras", "Contoso", "Black", 1299, 60, "Full frame mirrorless camera."),
+            new Product("Fabrikam Action Camera 4K", "Cameras", "Fabrikam", "Black", 299, 92, "Waterproof 4K action camera."),
+            new Product("Northwind Instant Camera", "Cameras", "Northwind", "Blue", 89, 79, "Instant camera that prints photos."),
+            new Product("Litware DSLR Camera", "Cameras", "Litware", "Black", 899, 34, "Classic DSLR camera with optical viewfinder."),
+            new Product("Tailspin Kids Camera", "Cameras", "Tailspin", "Red", 49, 47, "Shockproof camera for kids."),
+            new Product("Contoso Compact Camera", "Cameras", "Contoso", "Silver", 449, 53, "Pocket sized compact camera with zoom."),
+            new Product("Fabrikam Vlogging Camera", "Cameras", "Fabrikam", "White", 699, 38, "Camera with flip screen for vlogging."),
+            new Product("Northwind 360 Camera", "Cameras", "Northwind", "Silver", 399, 21, "360 degree camera for virtual tours."),
         };
 
         /// <summary>
@@ -103,18 +105,18 @@ namespace ToolboxTestHarness.ProductDemo
         /// </summary>
         public static readonly Product[] SwedishProducts =
         {
-            new Product("Kaffekopp i porslin", "Kök", "Contoso", "White", 99, "Klassisk kaffekopp som tål diskmaskin."),
-            new Product("Kaffebryggare Deluxe", "Kök", "Fabrikam", "Black", 899, "Kaffebryggare med termoskanna och timer."),
-            new Product("Tekopp med fat", "Kök", "Northwind", "Blue", 79, "Tekopp i stengods med matchande fat."),
-            new Product("Vattenkokare i stål", "Kök", "Litware", "Silver", 349, "Snabb vattenkokare med automatisk avstängning."),
-            new Product("Datorväska 15 tum", "Datortillbehör", "Tailspin", "Black", 499, "Vadderad datorväska med axelrem."),
-            new Product("Bärbar dator 14 tum", "Datorer", "Contoso", "Silver", 8999, "Lätt bärbar dator för studier och arbete."),
-            new Product("Trådlösa hörlurar", "Ljud", "Fabrikam", "Black", 1299, "Hörlurar med brusreducering."),
-            new Product("Mobilskal i läder", "Mobiltillbehör", "Northwind", "Red", 249, "Skal som skyddar mobilen."),
-            new Product("Barnkamera vattentät", "Kameror", "Tailspin", "Blue", 599, "Tålig kamera för barn."),
-            new Product("Tvättmaskin 8 kg", "Vitvaror", "Litware", "White", 6999, "Energisnål tvättmaskin med ångprogram."),
-            new Product("Diskmaskin integrerad", "Vitvaror", "Contoso", "White", 5999, "Tyst diskmaskin för inbyggnad."),
-            new Product("Skrivbordslampa LED", "Belysning", "Fabrikam", "Black", 399, "Dimbar skrivbordslampa med USB-laddning."),
+            new Product("Kaffekopp i porslin", "Kök", "Contoso", "White", 99, 70, "Klassisk kaffekopp som tål diskmaskin."),
+            new Product("Kaffebryggare Deluxe", "Kök", "Fabrikam", "Black", 899, 65, "Kaffebryggare med termoskanna och timer."),
+            new Product("Tekopp med fat", "Kök", "Northwind", "Blue", 79, 40, "Tekopp i stengods med matchande fat."),
+            new Product("Vattenkokare i stål", "Kök", "Litware", "Silver", 349, 80, "Snabb vattenkokare med automatisk avstängning."),
+            new Product("Datorväska 15 tum", "Datortillbehör", "Tailspin", "Black", 499, 35, "Vadderad datorväska med axelrem."),
+            new Product("Bärbar dator 14 tum", "Datorer", "Contoso", "Silver", 8999, 90, "Lätt bärbar dator för studier och arbete."),
+            new Product("Trådlösa hörlurar", "Ljud", "Fabrikam", "Black", 1299, 85, "Hörlurar med brusreducering."),
+            new Product("Mobilskal i läder", "Mobiltillbehör", "Northwind", "Red", 249, 30, "Skal som skyddar mobilen."),
+            new Product("Barnkamera vattentät", "Kameror", "Tailspin", "Blue", 599, 25, "Tålig kamera för barn."),
+            new Product("Tvättmaskin 8 kg", "Vitvaror", "Litware", "White", 6999, 60, "Energisnål tvättmaskin med ångprogram."),
+            new Product("Diskmaskin integrerad", "Vitvaror", "Contoso", "White", 5999, 75, "Tyst diskmaskin för inbyggnad."),
+            new Product("Skrivbordslampa LED", "Belysning", "Fabrikam", "Black", 399, 20, "Dimbar skrivbordslampa med USB-laddning."),
         };
 
         /// <summary>Synonyms used by the product demo (seeded together with the test synonyms).</summary>
@@ -150,6 +152,8 @@ namespace ToolboxTestHarness.ProductDemo
         public bool Relevance { get; set; } = true;
         public bool Fuzzy { get; set; } = true;
         public bool Wildcard { get; set; } = true;
+        /// <summary>BoostByFieldValue(x => x.Popularity): popular products first among equally relevant ones. Needs products seeded with a popularity.</summary>
+        public bool Popularity { get; set; }
         /// <summary>A FieldValueModifier: boost by price with BoostByFieldValue() (tests). Empty = off.</summary>
         public string PriceBoost { get; set; }
         /// <summary>Override ToolboxOptions.FuzzyUseLanguageField / WildcardUseLanguageField (tuning; test sites only).</summary>
@@ -181,6 +185,7 @@ namespace ToolboxTestHarness.ProductDemo
         public string Color { get; set; }
         public string Description { get; set; }
         public double Price { get; set; }
+        public int Popularity { get; set; }
         public double Score { get; set; }
     }
 

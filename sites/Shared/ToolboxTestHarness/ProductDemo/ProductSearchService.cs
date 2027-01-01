@@ -65,6 +65,7 @@ namespace ToolboxTestHarness.ProductDemo
                 page.Brand = product.Brand;
                 page.Color = product.Color;
                 page.Price = product.Price;
+                page.Popularity = product.Popularity;
                 page.Description = product.Description;
 
                 var reference = _contentRepository.Save(page, SaveAction.Publish | SaveAction.ForceCurrentVersion, AccessLevel.NoAccess);
@@ -252,7 +253,7 @@ namespace ToolboxTestHarness.ProductDemo
         }
 
         private static ISearch<ProductHit> Project(ITypeSearch<DemoProductPage> search)
-            => search.Select(x => new ProductHit { Name = x.Name, Category = x.ProductCategory, Brand = x.Brand, Color = x.Color, Price = x.Price, Description = x.Description });
+            => search.Select(x => new ProductHit { Name = x.Name, Category = x.ProductCategory, Brand = x.Brand, Color = x.Color, Price = x.Price, Popularity = x.Popularity, Description = x.Description });
 
         private static ITypeSearch<DemoProductPage> Filtered(ITypeSearch<DemoProductPage> search, Filter filter)
             => filter == null ? search : search.Filter(filter);
@@ -423,6 +424,12 @@ namespace ToolboxTestHarness.ProductDemo
                 }
 
                 search = queried;
+            }
+
+            if (request.Popularity && engine == "toolbox")
+            {
+                search = search.BoostByFieldValue(x => x.Popularity);
+                chain.Add("    .BoostByFieldValue(x => x.Popularity)");
             }
 
             if (Enum.TryParse<FieldValueModifier>(request.PriceBoost, true, out var modifier))

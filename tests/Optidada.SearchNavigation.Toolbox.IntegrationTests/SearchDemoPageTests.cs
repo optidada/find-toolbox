@@ -72,6 +72,29 @@ namespace Optidada.SearchNavigation.Toolbox.IntegrationTests
             Assert.Equal(prices.OrderBy(p => p), prices);
         }
 
+        private static List<int> Popularity(string html) => Regex.Matches(html, "Popularity (\\d+)</p>").Cast<Match>().Select(m => int.Parse(m.Groups[1].Value)).ToList();
+
+        [SkippableTheory]
+        [MemberData(nameof(Sites))]
+        public async Task Popularity_ranks_popular_products_first_and_is_off_by_default(string site)
+        {
+            // Without a search text every product is equally relevant
+            var browse = Popularity(await Get(site, "?popularity=true"));
+            Assert.Equal(10, browse.Count);
+            Assert.Equal(browse.OrderByDescending(p => p), browse);
+            Assert.Equal(94, browse[0]);
+
+            var plain = await Get(site, "?q=headphones");
+            var boosted = await Get(site, "?q=headphones&popularity=true");
+            Assert.DoesNotContain("BoostByFieldValue", plain);
+            Assert.Contains(".BoostByFieldValue(x => x.Popularity)", boosted);
+            Assert.Equal(Hits(plain).OrderBy(h => h), Hits(boosted).OrderBy(h => h));
+            Assert.Equal("Fabrikam Noise Cancelling Headphones", Hits(boosted)[0]);
+
+            // Plain Find, for comparison, is never boosted
+            Assert.DoesNotContain("function_score", await Get(site, "?popularity=true&engine=find"));
+        }
+
         [SkippableTheory]
         [MemberData(nameof(Sites))]
         public async Task Switches_and_unknown_values_in_the_url_are_handled(string site)

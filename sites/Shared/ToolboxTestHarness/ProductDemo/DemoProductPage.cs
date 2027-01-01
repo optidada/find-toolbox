@@ -33,6 +33,10 @@ namespace ToolboxTestHarness.ProductDemo
         [Display(Order = 40)]
         public virtual double Price { get; set; }
 
+        [Display(Order = 45, Description = "1 (rarely sold) to 100 (bestseller). Used by the search demo's popularity boost.")]
+        [Range(0, 100)]
+        public virtual int Popularity { get; set; }
+
         [Display(Order = 50)]
         public virtual string Description { get; set; }
     }

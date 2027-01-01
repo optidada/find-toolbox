@@ -59,6 +59,9 @@ namespace ToolboxTestHarness.SearchDemo
         [Display(GroupName = SettingsTab, Order = 80, Name = "Match partial words", Description = "WildcardMatch()")]
         public virtual bool UseWildcard { get; set; }
 
+        [Display(GroupName = SettingsTab, Order = 85, Name = "Boost by popularity", Description = "BoostByFieldValue(): popular products rank higher")]
+        public virtual bool UsePopularity { get; set; }
+
         [Display(GroupName = SettingsTab, Order = 90, Name = "Show demo panel", Description = "Example searches, comparison without the toolbox, on/off switches and the code and query used. Turn off to see the page as a visitor would.")]
         public virtual bool ShowDemoPanel { get; set; }
 

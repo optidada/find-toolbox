@@ -31,6 +31,7 @@ namespace ToolboxTestHarness.SearchDemo
         public bool? Relevance { get; set; }
         public bool? Fuzzy { get; set; }
         public bool? Wildcard { get; set; }
+        public bool? Popularity { get; set; }
     }
 
     public class DemoLink
@@ -162,6 +163,7 @@ namespace ToolboxTestHarness.SearchDemo
             Switch("relevance", "Improved relevance", Request.Relevance),
             Switch("fuzzy", "Typos", Request.Fuzzy),
             Switch("wildcard", "Partial words", Request.Wildcard),
+            Switch("popularity", "Popularity", Request.Popularity),
         };
 
         public string EngineUrl(string engine) => Setting("engine", engine == "toolbox" ? null : engine, null, false).Url;
@@ -208,6 +210,7 @@ namespace ToolboxTestHarness.SearchDemo
                 state.Add(Pair("relevance", Text(query.Relevance)));
                 state.Add(Pair("fuzzy", Text(query.Fuzzy)));
                 state.Add(Pair("wildcard", Text(query.Wildcard)));
+                state.Add(Pair("popularity", Text(query.Popularity)));
             }
 
             return state.Where(s => !string.IsNullOrEmpty(s.Value)).ToList();

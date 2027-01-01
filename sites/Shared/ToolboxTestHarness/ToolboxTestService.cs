@@ -257,8 +257,8 @@ namespace ToolboxTestHarness
                              .Filter(x => x.Ancestors().In(containerIds))
                              .Filter(x => !x.Name.Match(CacheBuster()))
                              .Filter(x => x.MatchTypeHierarchy(typeof(AlloyPage)) | x.MatchTypeHierarchy(typeof(DemoProductPage)))
-                             // a product only counts once its facet fields are indexed (re-indexing after a model change lags)
-                             .Filter(x => !x.MatchTypeHierarchy(typeof(DemoProductPage)) | ((DemoProductPage)x).ProductCategory.Exists())
+                             // a product only counts once its newest field is indexed (re-indexing after a model change lags)
+                             .Filter(x => !x.MatchTypeHierarchy(typeof(DemoProductPage)) | ((DemoProductPage)x).Popularity.GreaterThan(0))
                              .Select(x => x.ContentLink.ID)
                              .Take(1000);
             var indexedIds = (await GetResultAsync(all)).ToList();

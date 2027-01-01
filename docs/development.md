@@ -79,7 +79,8 @@ to register an administrator.
 Both sites have a "Search demo" page type: product search with facets, sorting and paging.
 Seeding (`POST /toolbox-test/seed`) adds the demo products and synonyms and creates the page `/en/search-demo/`; editors can
 also create their own below the start page. The page's **Search settings** tab turns each toolbox extension on or off and sets
-the product root and page size. Its demo panel compares the search with and without the toolbox and shows the code and query used.
+the product root and page size. "Boost by popularity" is off by default; seed again before turning it on if the products were
+seeded by an older version. The demo panel compares the search with and without the toolbox and shows the code and query used.
 Start from these files for your own search page (in `sites/Shared/ToolboxTestHarness/`):
 
 - `SearchDemo/SearchDemoPage.cs`: the page type and its settings

@@ -57,6 +57,7 @@ Synonyms come from the list editors already manage in the Find UI. For typed sea
 | `UsingRelevanceImproved(fields)` | Ranks hits higher when a field contains or starts with the search text. |
 | `FuzzyMatch(fields)` | Finds words with typos, and their synonyms. |
 | `WildcardMatch(fields)` | Finds words that start with what the user typed. |
+| `BoostByFieldValue(field)` | Ranks hits higher the higher a number on them is, such as popularity or rating. For typed search. |
 | `InFieldImproved(field)` | Like Find's `InField()`, but can be used after the extensions above. |
 | `SetTimeout(milliseconds)` | Gives up on slow searches. Included for CMS 11; Find 17 has its own. |
 

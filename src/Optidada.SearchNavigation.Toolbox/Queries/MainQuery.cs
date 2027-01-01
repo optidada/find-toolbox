@@ -16,11 +16,13 @@ namespace Optidada.SearchNavigation.Toolbox.Queries
     internal sealed class MainQuery
     {
         private readonly ISearchContext _context;
+        private readonly FunctionScoreQuery? _boost;
         private BoolQuery? _wrapper;
 
-        private MainQuery(ISearchContext context, QueryStringQuery query, BoolQuery? wrapper)
+        private MainQuery(ISearchContext context, QueryStringQuery query, BoolQuery? wrapper, FunctionScoreQuery? boost)
         {
             _context = context;
+            _boost = boost;
             _wrapper = wrapper;
             Query = query;
         }
@@ -43,12 +45,14 @@ namespace Optidada.SearchNavigation.Toolbox.Queries
         /// </summary>
         public static MainQuery? Find(ISearch? search, ISearchContext context, string extension)
         {
-            switch (context.RequestBody.Query)
+            // BoostByFieldValue() wraps the whole query: work on the query inside
+            var boost = context.RequestBody.Query as FunctionScoreQuery;
+            switch (boost?.Query ?? context.RequestBody.Query)
             {
                 case QueryStringQuery query:
-                    return new MainQuery(context, query, null);
+                    return new MainQuery(context, query, null, boost);
                 case BoolQuery wrapper when wrapper.Should.FirstOrDefault() is QueryStringQuery query:
-                    return new MainQuery(context, query, wrapper);
+                    return new MainQuery(context, query, wrapper, boost);
                 default:
                     Trace.Instance.Add(new TraceEvent(search, extension + " relies on the query string query created by For(): call it after For(). The search runs without it.") { IsError = false });
                     return null;
@@ -64,10 +68,22 @@ namespace Optidada.SearchNavigation.Toolbox.Queries
             }
             else
             {
-                _context.RequestBody.Query = query;
+                SetOutermost(query);
             }
 
             Query = query;
+        }
+
+        private void SetOutermost(IQuery query)
+        {
+            if (_boost != null)
+            {
+                _boost.Query = query;
+            }
+            else
+            {
+                _context.RequestBody.Query = query;
+            }
         }
 
         /// <summary>Adds optional (should) clauses next to the main query, wrapping it in a bool query the first time.</summary>
@@ -82,7 +98,7 @@ namespace Optidada.SearchNavigation.Toolbox.Queries
             {
                 _wrapper = new BoolQuery();
                 _wrapper.Should.Add(Query);
-                _context.RequestBody.Query = _wrapper;
+                SetOutermost(_wrapper);
             }
 
             foreach (var clause in clauses)

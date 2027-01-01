@@ -425,6 +425,12 @@ namespace ToolboxTestHarness.ProductDemo
                 search = queried;
             }
 
+            if (Enum.TryParse<FieldValueModifier>(request.PriceBoost, true, out var modifier))
+            {
+                search = search.BoostByFieldValue(x => x.Price, modifier: modifier);
+                chain.Add("    .BoostByFieldValue(x => x.Price, modifier: FieldValueModifier." + modifier + ")");
+            }
+
             chain.Add("    .Filter(selected facets) .TermsFacetFor(...) .RangeFacetFor(x => x.Price, ...)");
 
             return Scope(search, request, containerId);

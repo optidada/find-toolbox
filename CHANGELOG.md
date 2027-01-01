@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `BoostByFieldValue(x => x.Popularity)`: multiplies the score by the value of a numeric field (`field_value_factor`), with a
+  factor and a modifier. Like Find's `BoostMatching()`, but the boost comes from the document.
+
 ## 3.0.0-beta.5
 
 - Settings page in the CMS admin for all `ToolboxOptions` (CMS 11 and CMS 12).

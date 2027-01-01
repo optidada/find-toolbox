@@ -99,6 +99,42 @@ Use short fields (titles, names). Phrase prefix on long text fields is costly an
 
 Both are heavier than normal queries: use them on few, short fields.
 
+## BoostByFieldValue()
+
+Multiplies the score of each hit by a numeric field, such as popularity, rating or sales. Like Find's `BoostMatching()`, but
+the boost comes from the document instead of being the same for every match. It does not change which documents match.
+
+```csharp
+client.Search<ProductPage>(Language.English)
+    .For(query)
+    .UsingRelevanceImproved(x => x.Name)
+    .BoostByFieldValue(x => x.Popularity)                                          // score * ln(popularity + 2)
+    .BoostByFieldValue(x => x.Rating, factor: 2, modifier: FieldValueModifier.Sqrt) // ... * sqrt(2 * rating)
+```
+
+The boost is `modifier(factor * value)`:
+
+| Modifier | Boost for 0 / 10 / 1000 | |
+|---|---|---|
+| `Ln2p` (default) | 0.7 / 2.5 / 6.9 | High values help without drowning the text relevance |
+| `Log2p` | 0.3 / 1.1 / 3.0 | Weaker |
+| `Ln1p`, `Log1p` | 0 / 2.4 / 6.9, 0 / 1.0 / 3.0 | Value 0 gives score 0 |
+| `Sqrt` | 0 / 3.2 / 32 | Stronger |
+| `None`, `Square` | 0 / 10 / 1000, 0 / 100 / 1000000 | The value decides the order almost alone |
+| `Ln`, `Log`, `Reciprocal` | - / 2.3 / 6.9, - / 1 / 3, - / 0.1 / 0.001 | Values must be above 0 |
+
+- A document without a value keeps its score (boost 1).
+- Values the modifier cannot handle (negative, or 0 for `Ln`, `Log` and `Reciprocal`) can make Find reject the whole search.
+- Several calls multiply. It can be called before or after the other toolbox extensions, and works without `.For()`.
+- Numbers only, not dates.
+
+> **The field must exist in every index that is searched.** Find keeps one index per language, plus one for content without a
+> language, such as media. Where no document has the field, the search fails for that index: its hits are **left out without an
+> error**, and when it fails in all of them Find returns an error (400). A typed search on the type that has the property is
+> safe when the property always has a value (`int`, `double`). With a nullable property, at least one document per language
+> needs a value. Do not use it in `UnifiedSearch` or on a base type
+> for a property that only some content types have.
+
 ## SetTimeout()
 
 Sets the request timeout, in **milliseconds**:
@@ -140,6 +176,7 @@ The extensions rewrite the query created by `.For()`, so the order matters:
 ```
 
 - Without `.For()` the extensions do nothing (a trace message is logged).
+- `BoostByFieldValue()` can go anywhere after `.For()`. Find's own `BoostMatching()` goes after the toolbox extensions.
 - Steps 4-7 work in any order after `.For()`: every toolbox extension finds and rewrites the same main query, also
   when another extension has already wrapped it. The order above just reads best.
 - Use `.InFieldImproved()` (not Find's `.InField()`) if you add fields after `UsingRelevanceImproved()`,

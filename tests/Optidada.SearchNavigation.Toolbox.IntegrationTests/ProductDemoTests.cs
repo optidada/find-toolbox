@@ -58,6 +58,35 @@ namespace Optidada.SearchNavigation.Toolbox.IntegrationTests
             }
         }
 
+        [SkippableTheory]
+        [MemberData(nameof(Sites))]
+        public async Task BoostByFieldValue_multiplies_the_score_and_keeps_the_hits(string site)
+        {
+            var modifiers = new Dictionary<string, Func<double, double>>
+            {
+                ["None"] = v => v, ["Log"] = Math.Log10, ["Log1p"] = v => Math.Log10(v + 1), ["Log2p"] = v => Math.Log10(v + 2),
+                ["Ln"] = v => Math.Log(v), ["Ln1p"] = v => Math.Log(v + 1), ["Ln2p"] = v => Math.Log(v + 2),
+                ["Square"] = v => v * v, ["Sqrt"] = Math.Sqrt, ["Reciprocal"] = v => 1 / v,
+            };
+
+            // No query: every product has the same score before the boost
+            var browse = await Search(site, "");
+            foreach (var modifier in modifiers)
+            {
+                var boosted = await Search(site, "priceBoost=" + modifier.Key + "&pageSize=100");
+
+                Assert.Equal(browse.Total, boosted.Total);
+                var ratios = boosted.Hits.Select(h => h.Score / modifier.Value(h.Price)).ToList();
+                Assert.True(ratios.Max() / ratios.Min() < 1.001, $"{modifier.Key}: score / expected boost differs: {ratios.Min()} - {ratios.Max()}");
+            }
+
+            // With a query and the whole toolbox chain: the same products, the most expensive one first
+            var plain = await Search(site, Q("laptop"));
+            var byPrice = await Search(site, Q("laptop") + "&priceBoost=Square");
+            Assert.Equal(plain.Hits.Select(h => h.Name).OrderBy(n => n), byPrice.Hits.Select(h => h.Name).OrderBy(n => n));
+            Assert.Equal(plain.Hits.Max(h => h.Price), byPrice.Hits[0].Price);
+        }
+
         /// <summary>
         /// Narrowing hits that are already fetched must give the same answer as letting Find do it (more hits than the window).
         /// </summary>

@@ -110,5 +110,5 @@ GET  /toolbox-test/count
 
 ## Release
 
-Set `<Version>` in the csproj, update the changelog, merge to `main` and push a tag such as `v3.0.0-beta.5`. The tag builds the
+Set `<Version>` in the csproj, update the changelog, merge to `main` and push a tag such as `v3.0.0-beta.6`. The tag builds the
 packages and creates the GitHub release.

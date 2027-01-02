@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.0.0-beta.6
 
 - `BoostByFieldValue(x => x.Popularity)`: multiplies the score by the value of a numeric field (`field_value_factor`), with a
   factor and a modifier. Like Find's `BoostMatching()`, but the boost comes from the document.

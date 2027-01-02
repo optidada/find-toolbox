@@ -11,7 +11,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Optidada.SearchNavigation.Toolbox</RootNamespace>
     <AssemblyName>Optidada.SearchNavigation.Toolbox</AssemblyName>
-    <Version>3.0.0-beta.5</Version>
+    <Version>3.0.0-beta.6</Version>
 
     <PackageId>Optidada.SearchNavigation.Toolbox</PackageId>
     <Authors>Daniel Dahlin</Authors>

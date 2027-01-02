@@ -77,7 +77,8 @@ namespace Optidada.SearchNavigation.Toolbox.IntegrationTests
             response.EnsureSuccessStatusCode();
 
             // Wait until every seeded page is searchable (the index refreshes asynchronously)
-            // Require the expected count several times in a row: deletes of earlier test pages are asynchronous too
+            // Require the expected count several times in a row: deletes of earlier test pages are asynchronous too, and every
+            // (uncached) request is answered by a random copy of the index, one of which can be behind
             var expected = TestDataset.Documents.Length + TestDataset.RelevanceDocuments.Length + ToolboxTestHarness.ProductDemo.ProductDataset.Products.Length + ToolboxTestHarness.ProductDemo.ProductDataset.SwedishProducts.Length;
             var deadline = DateTime.UtcNow.AddSeconds(120);
             var stable = 0;
@@ -87,7 +88,7 @@ namespace Optidada.SearchNavigation.Toolbox.IntegrationTests
                 var status = JsonSerializer.Deserialize<IndexStatus>(await Http.GetStringAsync(new Uri(_baseUri, "toolbox-test/count")), JsonOptions);
                 var count = $"{status.Current} current, {status.Stale} stale";
                 stable = status.Current == expected && status.Stale == 0 ? stable + 1 : 0;
-                if (stable >= 2)
+                if (stable >= 5)
                 {
                     return;
                 }
@@ -97,7 +98,7 @@ namespace Optidada.SearchNavigation.Toolbox.IntegrationTests
                     throw new TimeoutException($"{Site}: expected {expected} seeded documents in the index, found {count}");
                 }
 
-                await Task.Delay(1000);
+                await Task.Delay(stable > 0 ? 300 : 1000);
             }
         }
 

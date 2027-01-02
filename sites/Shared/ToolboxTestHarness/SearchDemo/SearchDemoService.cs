@@ -100,6 +100,7 @@ namespace ToolboxTestHarness.SearchDemo
                 Fuzzy = overrides.Fuzzy ?? page.UseFuzzy,
                 Wildcard = overrides.Wildcard ?? page.UseWildcard,
                 Popularity = overrides.Popularity ?? page.UsePopularity,
+                NoCache = overrides.NoCache,
             };
         }
 

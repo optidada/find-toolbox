@@ -20,9 +20,9 @@ and MultiSearch.
 
 | | Find, any word | Find, all words | **With the toolbox** |
 |---|---|---|---|
-| Relevant products found | 86-87% | 62-68% | **99%** |
-| Results that are relevant | 29% | 53-57% | **99%** |
-| Searches without results | 4 | 9-11 | **1** |
+| Relevant products found | 84-87% | 61-69% | **99%** |
+| Results that are relevant | 29-30% | 53-58% | **99%** |
+| Searches without results | 4 | 9-11 | **0** |
 
 For example, `fabrikam laptop` returns the two Fabrikam laptops instead of up to 19 products, and `fabrikam camra` still finds the
 cameras. The whole chain below adds roughly 5-12 ms of server time per search. [All measurements](https://github.com/optidada/find-toolbox/blob/main/docs/measurements.md)

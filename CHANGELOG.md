@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Measurements repeated with uncached requests, six per search, and reported as ranges. The integration tests and the evaluation
+  no longer depend on cached answers.
+
 ## 3.0.0-beta.6
 
 - `BoostByFieldValue(x => x.Popularity)`: multiplies the score by the value of a numeric field (`field_value_factor`), with a

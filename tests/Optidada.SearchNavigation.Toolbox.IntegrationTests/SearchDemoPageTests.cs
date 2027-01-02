@@ -16,11 +16,12 @@ namespace Optidada.SearchNavigation.Toolbox.IntegrationTests
 
         public static IEnumerable<object[]> Sites() => SiteClient.Sites.Select(s => new object[] { s });
 
+        /// <summary>Uncached: the site and the CDN in front of Find each keep answers for a minute, also those from before the seed.</summary>
         private static async Task<string> Get(string site, string query)
         {
             var client = await SiteClient.GetSeededAsync(site);
             Skip.If(client == null, $"Set TOOLBOX_{site.ToUpperInvariant()}_URL to run against the {site} site.");
-            return WebUtility.HtmlDecode(await Http.GetStringAsync(SiteClient.GetUrl(site).TrimEnd('/') + "/en/search-demo/" + query));
+            return WebUtility.HtmlDecode(await Http.GetStringAsync(SiteClient.GetUrl(site).TrimEnd('/') + "/en/search-demo/" + query + (query.Contains("?") ? "&" : "?") + "nocache=true"));
         }
 
         private static List<string> Hits(string html) => Regex.Matches(html, "class=\"sd-hit\">\\s*<div>\\s*<h3>(.*?)</h3>").Cast<Match>().Select(m => m.Groups[1].Value).ToList();

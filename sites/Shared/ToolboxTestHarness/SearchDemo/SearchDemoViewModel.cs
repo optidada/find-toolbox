@@ -32,6 +32,9 @@ namespace ToolboxTestHarness.SearchDemo
         public bool? Fuzzy { get; set; }
         public bool? Wildcard { get; set; }
         public bool? Popularity { get; set; }
+
+        /// <summary>Bypass caches (tests). Not kept in the links.</summary>
+        public bool NoCache { get; set; }
     }
 
     public class DemoLink

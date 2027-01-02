@@ -11,14 +11,19 @@ or AND, and the Find Toolbox chain from the [README](../README.md#get-started).
 
 | | Find, OR | Find, AND | **Find Toolbox** |
 |---|---|---|---|
-| Recall (share of relevant products found) | 86-87% | 62-68% | **99%** |
-| Precision (share of returned products that are relevant) | 29% | 53-57% | **99%** |
-| Mean reciprocal rank (is the first hit relevant?) | 0.79-0.83 | 0.65-0.74 | **1.00** |
+| Recall (share of relevant products found) | 84-87% | 61-69% | **99%** |
+| Precision (share of returned products that are relevant) | 29-30% | 53-58% | **99%** |
+| Mean reciprocal rank (is the first hit relevant?) | 0.79-0.83 | 0.65-0.72 | **1.00** |
 | Queries with no hits | 4 | 9-11 | **0** |
-| Queries answered perfectly (all relevant, nothing else) | 4 / 37 | 12-15 / 37 | **34 / 37** |
+| Queries answered perfectly (all relevant, nothing else) | 2-5 / 37 | 12-15 / 37 | **34 / 37** |
 
-Find's built-in synonyms are not stable: the same uncached AND search for `fabrikam laptop` returned 7 or 16 hits at random, on both
-sites. The ranges are the results on the two sites. The toolbox gave the same results on both.
+Every query was sent six times, uncached, to both sites; the ranges are the lowest and highest result.
+
+Search & Navigation is a distributed service: several copies of an index share the searches, and answers are cached briefly. On our
+shared test index, searches with the built-in synonyms could give different hits from one request to the next, so we
+report a range instead of a single number. This is one small test index and says nothing about other indexes. The toolbox expands
+synonyms in the query itself, so its results were the same each time. How we test with this in mind:
+[Caches and index copies](development.md#caches-and-index-copies).
 
 The set is small and was used while improving the toolbox. Expect lower figures on real content.
 
@@ -26,7 +31,7 @@ Where the difference comes from:
 
 | Query | Find, OR | Find, AND | Find Toolbox |
 |---|---|---|---|
-| `fabrikam laptop` | 19 hits (all Fabrikam + all laptops) | 7 or 16 hits | **the 2 Fabrikam laptops** |
+| `fabrikam laptop` | 19 hits (all Fabrikam + all laptops) | 7-16 hits | **the 2 Fabrikam laptops** |
 | `gaming laptop` | 9 hits | 4-9 hits | **1 hit** |
 | `northwind tv` | 18 hits, first relevant 4th | 5-16 hits | **the 2 Northwind TVs** |
 | `mobile phone` | 8 (incl. the flip phone) | 3 of 7 | **7 of 7** |
@@ -76,6 +81,8 @@ improved synonyms also rank synonym matches below the user's own words and have 
 > Note: the built-in only applies synonyms when the query uses the language analyzer, i.e. with `UnifiedSearch` or
 > language specific fields. A typed `Search<T>().For(q).UsingSynonyms()` without language fields uses the generic
 > `synonym` analyzer and expanded nothing in the tests. `UsingSynonymsImproved()` works for both.
+
+When comparing, repeat each search a few times, see [Caches and index copies](development.md#caches-and-index-copies).
 
 Compare on the test sites: `/toolbox-test/search?q=episerver find&mode=and&unified=true&builtinSynonyms=true`.
 

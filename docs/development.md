@@ -103,6 +103,17 @@ POST /toolbox-test/index-site
 GET  /toolbox-test/count
 ```
 
+## Caches and index copies
+
+Search & Navigation caches answers and spreads searches over several copies of an index, which keeps it fast and available. Tests that
+compare exact results need to take that into account:
+
+| What | Effect | In tests |
+|---|---|---|
+| CDN (Cloudflare) in front of Find | Repeats the answer to an identical request for 60 seconds (response header `cf-cache-status: HIT`) | Make each request unique: `nocache=true` on `/toolbox-test/products` and the Search demo page. `/toolbox-test/search` and `/count` always are. |
+| `StaticallyCacheFor()` in the demo search | The site keeps an answer for 1 minute, so together with the CDN it can be 2 minutes old | `nocache=true` |
+| Copies of the index | Each uncached request is answered by any copy. Just after indexing, one can be slightly behind another, and searches with the built-in synonyms can vary between them | Repeat the search. The seed waits for 5 correct uncached counts in a row; the evaluation sends every search 6 times and reports the range. |
+
 ## Search quality and speed
 
 - `python tests/evaluation/evaluate_product_search.py` compares search quality with plain Find, on the running test sites.

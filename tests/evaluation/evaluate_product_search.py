@@ -3,8 +3,14 @@ Run with both test sites started (see docs/development.md). Writes evaluation.js
 
 Search quality evaluation on the product demo: plain Find (OR / AND, built-in synonyms) vs the Find Toolbox.
 Relevant products per query are judged from the product data.
+
+Every search is sent REPEATS times, uncached. Several copies of the index share the searches, so results can vary
+between requests. The report gives the lowest - highest result over the repeats.
 """
-import json, os, sys, urllib.parse, urllib.request
+import json, os, threading, time, urllib.error, urllib.parse, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+REPEATS = 6
 
 
 # name, category, brand
@@ -73,13 +79,14 @@ QUERIES = [
 
 ENGINES = [("find", "Find, OR"), ("find-and", "Find, AND"), ("toolbox", "Find Toolbox")]
 
-import time
+PACE = threading.Lock()
 
 def search(base, q, engine):
-    url = base + "/toolbox-test/products?" + urllib.parse.urlencode({"q": q, "engine": engine})
+    url = base + "/toolbox-test/products?" + urllib.parse.urlencode({"q": q, "engine": engine, "nocache": "true", "pageSize": 100})
     for attempt in range(6):
         try:
-            time.sleep(0.4)  # the Find service rate limits (HTTP 429)
+            with PACE:
+                time.sleep(0.05)  # the Find service rate limits (HTTP 429)
             d = json.load(urllib.request.urlopen(url, timeout=60))
             return [h["name"] for h in d["hits"]], d["total"]
         except urllib.error.HTTPError:
@@ -87,36 +94,56 @@ def search(base, q, engine):
     raise RuntimeError("failed: " + url)
 
 def evaluate(base):
-    rows, totals = [], {e: {"recall": 0, "precision": 0, "rr": 0, "zero": 0, "perfect": 0} for e, _ in ENGINES}
-    for q, relevant, kind in QUERIES:
-        row = [q, kind, len(relevant)]
+    """One summary per repeat, and per query and engine every distinct (relevant found, total, first relevant)."""
+    jobs = [(r, q, e) for r in range(REPEATS) for q, _, _ in QUERIES for e, _ in ENGINES]
+    with ThreadPoolExecutor(4) as pool:
+        answers = dict(zip(jobs, pool.map(lambda j: search(base, j[1], j[2]), jobs)))
+
+    summaries = {e: [] for e, _ in ENGINES}
+    seen = {(q, e): set() for q, _, _ in QUERIES for e, _ in ENGINES}
+    for repeat in range(REPEATS):
         for engine, _ in ENGINES:
-            hits, total = search(base, q, engine)
-            found = [h for h in hits if h in relevant]
-            recall = len(found) / len(relevant)
-            precision = len(found) / len(hits) if hits else 0
-            first = next((i + 1 for i, h in enumerate(hits) if h in relevant), None)
-            rr = 1 / first if first else 0
-            t = totals[engine]
-            t["recall"] += recall; t["precision"] += precision; t["rr"] += rr
-            t["zero"] += 1 if not hits else 0
-            t["perfect"] += 1 if recall == 1 and precision == 1 else 0
-            row.append((len(found), total, first))
-        rows.append(row)
-    n = len(QUERIES)
-    summary = {e: {k: (v / n if k in ("recall", "precision", "rr") else v) for k, v in t.items()} for e, t in totals.items()}
-    return rows, summary
+            t = {"recall": 0, "precision": 0, "rr": 0, "zero": 0, "perfect": 0}
+            for q, relevant, _ in QUERIES:
+                hits, total = answers[repeat, q, engine]
+                found = [h for h in hits if h in relevant]
+                recall = len(found) / len(relevant)
+                precision = len(found) / len(hits) if hits else 0
+                first = next((i + 1 for i, h in enumerate(hits) if h in relevant), None)
+                t["recall"] += recall / len(QUERIES); t["precision"] += precision / len(QUERIES)
+                t["rr"] += (1 / first if first else 0) / len(QUERIES)
+                t["zero"] += not hits
+                t["perfect"] += recall == 1 and precision == 1
+                seen[q, engine].add((len(found), total, first))
+            summaries[engine].append(t)
+    return seen, summaries
+
+def spread(values, form):
+    low, high = form % min(values), form % max(values)
+    return low if low == high else low + "-" + high
 
 if __name__ == "__main__":
+    sites = [("cms12", "http://localhost:5112"), ("cms11", "http://localhost:5111")]
+    with ThreadPoolExecutor(len(sites)) as pool:
+        evaluated = list(pool.map(lambda s: evaluate(s[1]), sites))
+
     results = {}
-    for site, base in [("cms12", "http://localhost:5112"), ("cms11", "http://localhost:5111")]:
-        rows, summary = evaluate(base)
-        results[site] = {"rows": rows, "summary": summary}
+    for (site, _), (seen, summaries) in zip(sites, evaluated):
         print("==", site)
-        for r in rows:
-            cells = "  ".join("%-12s" % ("%d/%d of %d%s" % (f, r[2], t, "" if fr in (None, 1) else " #%d" % fr) if True else "") for f, t, fr in r[3:])
-            print("%-28s %-20s %s" % (r[0], r[1], "  ".join("%s:%s" % (ENGINES[i][0], "%d/%d rel, %d hits, first %s" % (c[0], r[2], c[1], c[2])) for i, c in enumerate(r[3:]))))
+        rows = []
+        for q, relevant, kind in QUERIES:
+            cells = []
+            for e, _ in ENGINES:
+                found, totals, firsts = zip(*seen[q, e])
+                cells.append("%s: %s/%d rel, %s hits, first %s" % (e, spread(found, "%d"), len(relevant), spread(totals, "%d"),
+                                                                  "/".join(sorted({str(f) for f in firsts}))))
+            print("%-42s %-20s %s" % (q, kind, "  ".join(cells)))
+            rows.append([q, kind, len(relevant)] + [sorted(seen[q, e], key=str) for e, _ in ENGINES])
         for e, label in ENGINES:
-            s = summary[e]
-            print("  %-13s recall %.0f%%  precision %.0f%%  MRR %.2f  zero-hit queries %d  perfect %d/%d" % (label, s["recall"] * 100, s["precision"] * 100, s["rr"], s["zero"], s["perfect"], len(QUERIES)))
+            s = {k: [t[k] for t in summaries[e]] for k in summaries[e][0]}
+            unstable = sum(len({a[:2] for a in seen[q, e]}) > 1 for q, _, _ in QUERIES)
+            print("  %-13s recall %s%%  precision %s%%  MRR %s  zero-hit queries %s  perfect %s/%d  queries whose hits vary %d" % (
+                label, spread([100 * v for v in s["recall"]], "%.0f"), spread([100 * v for v in s["precision"]], "%.0f"),
+                spread(s["rr"], "%.2f"), spread(s["zero"], "%d"), spread(s["perfect"], "%d"), len(QUERIES), unstable))
+        results[site] = {"rows": rows, "summaries": summaries}
     json.dump(results, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "evaluation.json"), "w"), indent=1)
